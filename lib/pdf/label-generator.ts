@@ -26,9 +26,9 @@ function formatShift(shift?: 'MORNING' | 'AFTERNOON' | null): string | undefined
 }
 
 export function generateLabelPDF(labels: LabelData[], filename: string = 'etiquetas-mora.pdf'): void {
-  // Etiqueta más chata (más ancha, menos alta)
-  const labelWidth = 90; // mm (más ancho)
-  const labelHeight = 60; // mm (más bajo - más chata)
+  // Etiqueta 7cm × 4cm (tamaño real de la impresora)
+  const labelWidth = 70; // mm (7cm)
+  const labelHeight = 40; // mm (4cm)
   
   const doc = new jsPDF({
     orientation: 'landscape', // horizontal
@@ -41,30 +41,30 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       doc.addPage([labelHeight, labelWidth]);
     }
     
-    let yPos = 12; // Empezar más abajo
-    const leftMargin = 5;
-    const lineHeight = 5;
+    let yPos = 6; // Empezar más arriba para aprovechar espacio
+    const leftMargin = 3;
+    const lineHeight = 4; // Más compacto
     
-    // Encabezado - más abajo y más pequeño
-    doc.setFontSize(9);
+    // Encabezado
+    doc.setFontSize(8);
     doc.setFont('helvetica', 'bold');
     doc.text('MORA GASTRONOMIA', labelWidth / 2, yPos, { align: 'center' });
     yPos += lineHeight;
     
     // Línea separadora
-    doc.setLineWidth(0.3);
+    doc.setLineWidth(0.2);
     doc.line(leftMargin, yPos, labelWidth - leftMargin, yPos);
     yPos += lineHeight;
     
     // Nombre (destacado)
-    doc.setFontSize(11);
+    doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
     const nameLines = doc.splitTextToSize(label.name.toUpperCase(), labelWidth - (leftMargin * 2));
     doc.text(nameLines, labelWidth / 2, yPos, { align: 'center' });
-    yPos += (nameLines.length * lineHeight) + 2;
+    yPos += (nameLines.length * lineHeight) + 1;
     
     // Datos en formato compacto
-    doc.setFontSize(8);
+    doc.setFontSize(7);
     doc.setFont('helvetica', 'normal');
     
     // Empresa
