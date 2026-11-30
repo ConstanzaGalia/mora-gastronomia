@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react';
+import { generateBatchLabels, type LabelData as PDFLabelData } from '@/lib/pdf/label-generator';
 
 type LabelData = {
   nombre: string
@@ -9,6 +10,10 @@ type LabelData = {
   empresa: string
   fecha: string
   turno?: 'MORNING' | 'AFTERNOON' | null
+  selections?: Array<{
+    category: string;
+    option: string;
+  }>;
 }
 
 type PrintLabelsBatchButtonProps = {
@@ -32,56 +37,38 @@ export function PrintLabelsBatchButton({
     }
     
     const confirmed = confirm(
-      `¿Imprimir ${labels.length} etiqueta${labels.length === 1 ? '' : 's'} para ${companyName}?`
+      `¿Descargar PDF con ${labels.length} etiqueta${labels.length === 1 ? '' : 's'} para ${companyName}?`
     );
     
     if (!confirmed) return;
     
     setPrinting(true);
-    setProgress(`Imprimiendo 0/${labels.length}...`);
+    setProgress(`Generando PDF...`);
     
     try {
-      // Conectar directamente al print-worker local
-      const PRINT_WORKER_URL = 'http://localhost:3001';
+      // Convertir al formato del PDF
+      const pdfLabels: PDFLabelData[] = labels.map(label => ({
+        name: `${label.nombre} ${label.apellido}`,
+        company: label.empresa,
+        sector: label.sector,
+        date: label.fecha,
+        shift: label.turno,
+        selections: label.selections
+      }));
       
-      const response = await fetch(`${PRINT_WORKER_URL}/print-batch`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ labels }),
-      });
+      generateBatchLabels(pdfLabels, date);
       
-      const result = await response.json();
-      
-      if (!result.success) {
-        throw new Error(result.error || 'Error al imprimir');
-      }
-      
-      const successCount = result.results ? result.results.filter((r: any) => r.success).length : 0;
-      const totalCount = labels.length;
-      
-      setProgress(`Completado: ${successCount}/${totalCount}`);
-      
-      if (successCount < totalCount) {
-        alert(
-          `Impresión completada con errores:\n` +
-          `Exitosas: ${successCount}\n` +
-          `Errores: ${totalCount - successCount}`
-        );
-      } else {
-        alert(`¡${successCount} etiquetas impresas correctamente! 🎉`);
-      }
+      setProgress(`PDF descargado: ${labels.length} etiquetas`);
       
       setTimeout(() => {
         setProgress(null);
         setPrinting(false);
-      }, 3000);
+      }, 2000);
       
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       console.error('Error:', err);
-      alert(`Error al imprimir: ${message}`);
+      alert(`Error al generar PDF: ${message}`);
       setProgress(null);
       setPrinting(false);
     }
@@ -98,8 +85,8 @@ export function PrintLabelsBatchButton({
         <span>🏷️</span>
         <span>
           {printing 
-            ? progress || 'Imprimiendo...' 
-            : `Imprimir Etiquetas (${labels.length})`}
+            ? progress || 'Generando PDF...' 
+            : `Descargar Etiquetas PDF (${labels.length})`}
         </span>
       </button>
     </div>

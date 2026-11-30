@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react';
+import { generateSingleLabel, type LabelData } from '@/lib/pdf/label-generator';
 
 type PrintLabelButtonProps = {
   dinerId: string
@@ -11,6 +12,10 @@ type PrintLabelButtonProps = {
   companyId: string
   date: string
   shift?: 'MORNING' | 'AFTERNOON' | null
+  selections?: Array<{
+    category: string;
+    option: string;
+  }>;
 }
 
 export function PrintLabelButton({
@@ -21,7 +26,8 @@ export function PrintLabelButton({
   company,
   companyId,
   date,
-  shift
+  shift,
+  selections
 }: PrintLabelButtonProps) {
   const [printing, setPrinting] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -31,28 +37,16 @@ export function PrintLabelButton({
     setStatus('idle');
     
     try {
-      // Conectar directamente al print-worker local
-      const PRINT_WORKER_URL = 'http://localhost:3001';
+      const labelData: LabelData = {
+        name: `${dinerName} ${dinerSurname}`,
+        company,
+        sector: sector || undefined,
+        date,
+        shift,
+        selections
+      };
       
-      const response = await fetch(`${PRINT_WORKER_URL}/print`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: `${dinerName} ${dinerSurname}`,
-          company,
-          sector: sector || 'Sin sector',
-          date,
-          shift: shift === 'MORNING' ? 'Mañana' : shift === 'AFTERNOON' ? 'Tarde' : undefined,
-        }),
-      });
-      
-      const result = await response.json();
-      
-      if (!result.success) {
-        throw new Error(result.error || 'Error al imprimir');
-      }
+      generateSingleLabel(labelData);
       
       setStatus('success');
       setTimeout(() => setStatus('idle'), 2000);
@@ -61,7 +55,7 @@ export function PrintLabelButton({
       const message = err instanceof Error ? err.message : 'Error desconocido';
       console.error('Error:', err);
       setStatus('error');
-      alert(`Error al imprimir: ${message}`);
+      alert(`Error al generar PDF: ${message}`);
     } finally {
       setPrinting(false);
     }
