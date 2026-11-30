@@ -94,16 +94,23 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       yPos += lineHeight;
     }
     
-    // Opciones seleccionadas (si existen)
+    // Solo mostrar Bandeja (plato principal)
     if (label.selections && label.selections.length > 0) {
       yPos += 2; // Espacio extra
       
-      label.selections.forEach(selection => {
-        const selectionText = `${selection.category}: ${selection.option}`;
+      // Filtrar solo la bandeja/plato principal
+      const mainDish = label.selections.find(s => 
+        s.category.toLowerCase().includes('bandeja') || 
+        s.category.toLowerCase().includes('principal') ||
+        s.category.toLowerCase().includes('plato')
+      );
+      
+      if (mainDish) {
+        const selectionText = `${mainDish.category}: ${mainDish.option}`;
         const selectionLines = doc.splitTextToSize(selectionText, labelWidth - (leftMargin * 2));
         doc.text(selectionLines, leftMargin, yPos);
         yPos += selectionLines.length * lineHeight;
-      });
+      }
     }
   });
   
