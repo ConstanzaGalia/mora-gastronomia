@@ -2,7 +2,18 @@
 
 Servidor Node.js para imprimir etiquetas térmicas.
 
-## Instalación
+## 🚀 Inicio Rápido (Windows)
+
+**Opción más fácil**: Usar los archivos `.bat`
+
+1. **Doble click** en `INSTALAR.bat` → Instala todo
+2. **Editar** `server.js` (línea 12) con tu IP/USB
+3. **Doble click** en `INICIAR.bat` → Inicia el servidor
+4. **Doble click** en `PROBAR.bat` → Prueba la impresora
+
+¡Listo! ✅
+
+## Instalación Manual
 
 ```bash
 cd print-worker
