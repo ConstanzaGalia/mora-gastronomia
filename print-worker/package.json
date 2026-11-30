@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "start:gui": "node server-gui.js",
     "dev": "nodemon server.js"
   },
   "keywords": ["thermal", "printer", "labels"],

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estado - Impresora Mora</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .status-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 2px solid #e0e0e0;
+        }
+        
+        .status-box.ok {
+            background: #d4edda;
+            border-color: #28a745;
+        }
+        
+        .status-box.error {
+            background: #f8d7da;
+            border-color: #dc3545;
+        }
+        
+        .status-box.loading {
+            background: #fff3cd;
+            border-color: #ffc107;
+        }
+        
+        .status-icon {
+            font-size: 48px;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        .status-text {
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .status-detail {
+            text-align: center;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .info-grid {
+            display: grid;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .info-item {
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .info-label {
+            font-weight: bold;
+            color: #555;
+        }
+        
+        .info-value {
+            color: #333;
+            font-family: monospace;
+        }
+        
+        .button {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: all 0.3s;
+        }
+        
+        .button-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .button-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102,126,234,0.4);
+        }
+        
+        .button-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .button-success:hover {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40,167,69,0.4);
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: #666;
+            font-size: 12px;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .loading {
+            animation: pulse 1.5s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏷️ Sistema de Impresión</h1>
+        <div class="subtitle">Mora Gastronomía</div>
+        
+        <div id="statusBox" class="status-box loading">
+            <div class="status-icon">⏳</div>
+            <div class="status-text">Verificando...</div>
+            <div class="status-detail">Conectando con el sistema de impresión</div>
+        </div>
+        
+        <div id="infoPanel" style="display: none;">
+            <div class="info-grid" id="infoGrid"></div>
+        </div>
+        
+        <button class="button button-primary" onclick="checkStatus()">
+            🔄 Verificar Estado
+        </button>
+        
+        <button class="button button-success" onclick="testPrint()" id="testButton" style="display: none;">
+            🖨️ Imprimir Prueba
+        </button>
+        
+        <div class="footer">
+            Última verificación: <span id="lastCheck">-</span>
+        </div>
+    </div>
+    
+    <script>
+        async function checkStatus() {
+            const statusBox = document.getElementById('statusBox');
+            const infoPanel = document.getElementById('infoPanel');
+            const infoGrid = document.getElementById('infoGrid');
+            const testButton = document.getElementById('testButton');
+            const lastCheck = document.getElementById('lastCheck');
+            
+            // Mostrar loading
+            statusBox.className = 'status-box loading';
+            statusBox.innerHTML = `
+                <div class="status-icon loading">⏳</div>
+                <div class="status-text">Verificando...</div>
+                <div class="status-detail">Conectando con el sistema de impresión</div>
+            `;
+            
+            try {
+                const response = await fetch('http://localhost:3001/health');
+                const data = await response.json();
+                
+                // OK - Sistema funcionando
+                statusBox.className = 'status-box ok';
+                statusBox.innerHTML = `
+                    <div class="status-icon">✅</div>
+                    <div class="status-text">Sistema Funcionando</div>
+                    <div class="status-detail">Las etiquetas se pueden imprimir desde la web</div>
+                `;
+                
+                // Mostrar información
+                infoGrid.innerHTML = `
+                    <div class="info-item">
+                        <span class="info-label">Estado:</span>
+                        <span class="info-value" style="color: #28a745;">ACTIVO</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Puerto:</span>
+                        <span class="info-value">3001</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Impresora:</span>
+                        <span class="info-value">${data.printerConfig.interface.replace('tcp://', '')}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Tipo:</span>
+                        <span class="info-value">${data.printerConfig.type}</span>
+                    </div>
+                `;
+                infoPanel.style.display = 'block';
+                testButton.style.display = 'block';
+                
+            } catch (error) {
+                // ERROR - Sistema no está corriendo
+                statusBox.className = 'status-box error';
+                statusBox.innerHTML = `
+                    <div class="status-icon">❌</div>
+                    <div class="status-text">Sistema NO Está Corriendo</div>
+                    <div class="status-detail">Para iniciar, hacer doble click en:<br><strong>ARRANCAR-IMPRESORA.bat</strong></div>
+                `;
+                infoPanel.style.display = 'none';
+                testButton.style.display = 'none';
+            }
+            
+            // Actualizar timestamp
+            lastCheck.textContent = new Date().toLocaleTimeString('es-AR');
+        }
+        
+        async function testPrint() {
+            const button = document.getElementById('testButton');
+            const originalText = button.innerHTML;
+            
+            button.disabled = true;
+            button.innerHTML = '⏳ Imprimiendo...';
+            
+            try {
+                const response = await fetch('http://localhost:3001/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    button.innerHTML = '✅ Impreso!';
+                    setTimeout(() => {
+                        button.innerHTML = originalText;
+                        button.disabled = false;
+                    }, 2000);
+                } else {
+                    throw new Error(result.error);
+                }
+            } catch (error) {
+                button.innerHTML = '❌ Error';
+                alert('Error al imprimir:\n' + error.message + '\n\nVerificá la IP de la impresora en la configuración.');
+                setTimeout(() => {
+                    button.innerHTML = originalText;
+                    button.disabled = false;
+                }, 2000);
+            }
+        }
+        
+        // Verificar al cargar
+        checkStatus();
+        
+        // Auto-verificar cada 10 segundos
+        setInterval(checkStatus, 10000);
+    </script>
+</body>
+</html>
