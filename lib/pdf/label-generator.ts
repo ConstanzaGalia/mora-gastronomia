@@ -26,68 +26,62 @@ function formatShift(shift?: 'MORNING' | 'AFTERNOON' | null): string | undefined
 }
 
 export function generateLabelPDF(labels: LabelData[], filename: string = 'etiquetas-mora.pdf'): void {
-  // Etiqueta HORIZONTAL: 70mm ancho × 40mm alto
-  const labelWidth = 70; // mm
-  const labelHeight = 40; // mm
+  // Etiqueta: 70mm × 40mm (EXACTO)
+  const pageWidth = 70;
+  const pageHeight = 40;
   
   const doc = new jsPDF({
-    orientation: 'landscape',
     unit: 'mm',
-    format: [labelHeight, labelWidth] // invertido para landscape
+    format: [pageWidth, pageHeight],
+    compress: true
   });
   
   labels.forEach((label, index) => {
     if (index > 0) {
-      doc.addPage([labelHeight, labelWidth]);
+      doc.addPage([pageWidth, pageHeight]);
     }
     
-    let yPos = 5; // Empezar más arriba
-    const leftMargin = 3;
-    const lineHeight = 4;
+    let yPos = 4;
+    const leftMargin = 2;
     
-    // Encabezado
+    // Encabezado compacto
+    doc.setFontSize(6.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('MORA GASTRONOMIA', pageWidth / 2, yPos, { align: 'center' });
+    yPos += 3;
+    
+    // Línea
+    doc.setLineWidth(0.1);
+    doc.line(leftMargin, yPos, pageWidth - leftMargin, yPos);
+    yPos += 3;
+    
+    // Nombre
     doc.setFontSize(7);
-    doc.setFont('helvetica', 'bold');
-    doc.text('MORA GASTRONOMIA', labelWidth / 2, yPos, { align: 'center' });
-    yPos += lineHeight;
+    doc.text(label.name.toUpperCase(), pageWidth / 2, yPos, { align: 'center' });
+    yPos += 4;
     
-    // Línea separadora
-    doc.setLineWidth(0.2);
-    doc.line(leftMargin, yPos, labelWidth - leftMargin, yPos);
-    yPos += lineHeight;
-    
-    // Nombre (destacado)
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'bold');
-    const nameLines = doc.splitTextToSize(label.name.toUpperCase(), labelWidth - (leftMargin * 2));
-    nameLines.forEach((line: string) => {
-      doc.text(line, labelWidth / 2, yPos, { align: 'center' });
-      yPos += 4;
-    });
-    yPos += 1;
-    
-    // Datos compactos
-    doc.setFontSize(6);
+    // Datos ultra-compactos
+    doc.setFontSize(5.5);
     doc.setFont('helvetica', 'normal');
     
     // Empresa
     doc.text(`Empresa: ${label.company}`, leftMargin, yPos);
-    yPos += 3.5;
-    
-    // Sector (si existe)
-    if (label.sector) {
-      doc.text(`Sector: ${label.sector}`, leftMargin, yPos);
-      yPos += 3.5;
-    }
+    yPos += 3;
     
     // Turno (si existe)
     const shiftText = formatShift(label.shift);
-    if (shiftText) {
+    if (shiftText && label.sector) {
+      doc.text(`Sector: ${label.sector} - Turno: ${shiftText}`, leftMargin, yPos);
+      yPos += 3;
+    } else if (label.sector) {
+      doc.text(`Sector: ${label.sector}`, leftMargin, yPos);
+      yPos += 3;
+    } else if (shiftText) {
       doc.text(`Turno: ${shiftText}`, leftMargin, yPos);
-      yPos += 3.5;
+      yPos += 3;
     }
     
-    // Solo mostrar Bandeja (plato principal)
+    // Bandeja
     if (label.selections && label.selections.length > 0) {
       const mainDish = label.selections.find(s => 
         s.category.toLowerCase().includes('bandeja') || 
@@ -97,7 +91,12 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       
       if (mainDish) {
         doc.setFont('helvetica', 'bold');
-        doc.text(`Bandeja: ${mainDish.option}`, leftMargin, yPos);
+        const bandejaText = `Bandeja: ${mainDish.option}`;
+        const bandejaLines = doc.splitTextToSize(bandejaText, pageWidth - (leftMargin * 2));
+        bandejaLines.forEach((line: string) => {
+          doc.text(line, leftMargin, yPos);
+          yPos += 3;
+        });
       }
     }
   });
