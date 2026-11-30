@@ -1,0 +1,5 @@
+{
+  "type": "EPSON",
+  "interface": "usb",
+  "characterSet": "PC858_EURO"
+}
