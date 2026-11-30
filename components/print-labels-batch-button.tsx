@@ -41,7 +41,10 @@ export function PrintLabelsBatchButton({
     setProgress(`Imprimiendo 0/${labels.length}...`);
     
     try {
-      const response = await fetch('/api/labels/print-batch', {
+      // Conectar directamente al print-worker local
+      const PRINT_WORKER_URL = 'http://localhost:3001';
+      
+      const response = await fetch(`${PRINT_WORKER_URL}/print-batch`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -55,16 +58,19 @@ export function PrintLabelsBatchButton({
         throw new Error(result.error || 'Error al imprimir');
       }
       
-      setProgress(`Completado: ${result.stats.success}/${result.stats.total}`);
+      const successCount = result.results ? result.results.filter((r: any) => r.success).length : 0;
+      const totalCount = labels.length;
       
-      if (result.stats.errors > 0) {
+      setProgress(`Completado: ${successCount}/${totalCount}`);
+      
+      if (successCount < totalCount) {
         alert(
           `Impresión completada con errores:\n` +
-          `Exitosas: ${result.stats.success}\n` +
-          `Errores: ${result.stats.errors}`
+          `Exitosas: ${successCount}\n` +
+          `Errores: ${totalCount - successCount}`
         );
       } else {
-        alert(`¡${result.stats.success} etiquetas impresas correctamente! 🎉`);
+        alert(`¡${successCount} etiquetas impresas correctamente! 🎉`);
       }
       
       setTimeout(() => {

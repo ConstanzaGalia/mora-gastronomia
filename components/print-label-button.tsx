@@ -31,15 +31,20 @@ export function PrintLabelButton({
     setStatus('idle');
     
     try {
-      const response = await fetch('/api/labels/print', {
+      // Conectar directamente al print-worker local
+      const PRINT_WORKER_URL = 'http://localhost:3001';
+      
+      const response = await fetch(`${PRINT_WORKER_URL}/print`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          dinerId,
-          companyId,
+          name: `${dinerName} ${dinerSurname}`,
+          company,
+          sector: sector || 'Sin sector',
           date,
+          shift: shift === 'MORNING' ? 'Mañana' : shift === 'AFTERNOON' ? 'Tarde' : undefined,
         }),
       });
       
