@@ -26,32 +26,30 @@ function formatShift(shift?: 'MORNING' | 'AFTERNOON' | null): string | undefined
 }
 
 export function generateLabelPDF(labels: LabelData[], filename: string = 'etiquetas-mora.pdf'): void {
-  // Tamaño de etiqueta térmica 58mm de ancho
-  // 58mm = ~2.28 inches = 164 puntos aprox
-  // Alto: flexible, ajustamos según contenido
-  const labelWidth = 70; // mm (un poco más de margen)
-  const labelHeight = 100; // mm (ajustable)
+  // Etiqueta más chata (más ancha, menos alta)
+  const labelWidth = 90; // mm (más ancho)
+  const labelHeight = 60; // mm (más bajo - más chata)
   
   const doc = new jsPDF({
-    orientation: 'portrait',
+    orientation: 'landscape', // horizontal
     unit: 'mm',
-    format: [labelWidth, labelHeight]
+    format: [labelHeight, labelWidth] // invertido para landscape
   });
   
   labels.forEach((label, index) => {
     if (index > 0) {
-      doc.addPage([labelWidth, labelHeight]);
+      doc.addPage([labelHeight, labelWidth]);
     }
     
-    let yPos = 8;
+    let yPos = 12; // Empezar más abajo
     const leftMargin = 5;
     const lineHeight = 5;
     
-    // Encabezado
-    doc.setFontSize(10);
+    // Encabezado - más abajo y más pequeño
+    doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
     doc.text('MORA GASTRONOMIA', labelWidth / 2, yPos, { align: 'center' });
-    yPos += lineHeight + 1;
+    yPos += lineHeight;
     
     // Línea separadora
     doc.setLineWidth(0.3);
@@ -82,10 +80,6 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       doc.text(sectorLines, leftMargin, yPos);
       yPos += sectorLines.length * lineHeight;
     }
-    
-    // Fecha
-    doc.text(`Fecha: ${formatDate(label.date)}`, leftMargin, yPos);
-    yPos += lineHeight;
     
     // Turno (si existe)
     const shiftText = formatShift(label.shift);
