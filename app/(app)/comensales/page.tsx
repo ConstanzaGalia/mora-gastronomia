@@ -104,6 +104,12 @@ export default async function ComensalesPage({
                   empresa: companyName,
                   fecha: date,
                   turno: d.mealShift,
+                  selections: report.categories
+                    .filter(cat => Object.prototype.hasOwnProperty.call(d.choices, cat.id))
+                    .map(cat => ({
+                      category: cat.name,
+                      option: d.choices[cat.id]
+                    }))
                 }))}
               companyName={companyName}
               date={date}

@@ -199,6 +199,12 @@ function DinerRow({
               companyId={companyId}
               date={date}
               shift={diner.mealShift}
+              selections={categories
+                .filter(cat => Object.prototype.hasOwnProperty.call(diner.choices, cat.id))
+                .map(cat => ({
+                  category: cat.name,
+                  option: diner.choices[cat.id]
+                }))}
             />
           ) : null}
         </td>
