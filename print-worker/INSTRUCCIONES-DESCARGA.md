@@ -4,6 +4,43 @@
 
 ---
 
+## ⚠️ REQUISITO PREVIO: Node.js
+
+**Antes que nada, necesitás tener instalado Node.js**
+
+### ¿Ya lo tenés instalado?
+
+Para verificar:
+1. Presionar: **Win + R**
+2. Escribir: **cmd**
+3. Presionar: **Enter**
+4. Escribir: **node -v**
+5. Presionar: **Enter**
+
+**Resultado:**
+- ✅ Si muestra algo como `v20.11.0` → **Ya está instalado, seguir al Paso 1**
+- ❌ Si dice error o no reconoce el comando → **Instalar Node.js primero**
+
+### Instalar Node.js:
+
+1. **Ir a:** https://nodejs.org
+
+2. **Click en:** Botón verde "LTS" (versión recomendada)
+
+3. **Descargar** el instalador (node-vXX.X.X-x64.msi)
+
+4. **Ejecutar** el instalador
+
+5. **Click en "Next"** en todas las pantallas (dejar todo por defecto)
+
+6. **Click en "Install"**
+
+7. **Esperar** 2-3 minutos
+
+8. ✅ **Listo!** Ya podés continuar al Paso 1
+
+---
+
 ## 📋 Paso 1: Descargar
 
 1. **Click en este link:** [Descargar Sistema de Impresión](https://github.com/ConstanzaGalia/mora-gastronomia/archive/refs/heads/main.zip)

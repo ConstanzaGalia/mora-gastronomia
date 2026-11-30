@@ -24,14 +24,39 @@ echo [1/5] Verificando Node.js...
 echo.
 where node >nul 2>nul
 if %ERRORLEVEL% NEQ 0 (
-    echo [ERROR] Node.js no esta instalado
+    color 0C
     echo.
-    echo Por favor instalar desde: https://nodejs.org
-    echo Descargar la version LTS (recomendada)
+    echo ==========================================
+    echo   [ERROR] NODE.JS NO ESTA INSTALADO
+    echo ==========================================
     echo.
+    echo Node.js es necesario para que funcione el sistema.
+    echo.
+    echo [*] Pasos para instalar:
+    echo.
+    echo     1. Ir a: https://nodejs.org
+    echo     2. Click en el boton verde "LTS"
+    echo     3. Descargar el instalador
+    echo     4. Ejecutar e instalar (siguiente, siguiente...)
+    echo     5. Reiniciar esta ventana
+    echo     6. Volver a ejecutar SETUP-COMPLETO.bat
+    echo.
+    echo ==========================================
+    echo.
+    echo Queres abrir la pagina de descarga ahora?
+    echo.
+    choice /C SN /M "Abrir nodejs.org"
+    if errorlevel 1 if not errorlevel 2 (
+        start https://nodejs.org
+        echo.
+        echo [*] Se abrio el navegador
+        echo [*] Despues de instalar, volver a ejecutar este setup
+        echo.
+    )
     pause
     exit /b 1
 )
+color 0A
 
 for /f "tokens=*" %%i in ('node -v') do set NODE_VERSION=%%i
 echo [OK] Node.js instalado: %NODE_VERSION%
