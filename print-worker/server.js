@@ -12,7 +12,7 @@ app.use(express.json());
 // 🔧 AJUSTAR ESTOS VALORES SEGÚN TU IMPRESORA
 const PRINTER_CONFIG = {
   type: PrinterTypes.EPSON,              // Para Brother, MUNBYN, Epson, Sch410b
-  interface: 'tcp://192.168.1.100',      // ← CAMBIAR por tu IP o USB
+  interface: 'printer:USB001',           // ← Para USB. Para WiFi cambiar a 'tcp://192.168.1.X'
   characterSet: 'PC858_EURO',
   removeSpecialCharacters: false,
   lineCharacter: '=',

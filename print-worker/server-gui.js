@@ -20,7 +20,7 @@ app.use(express.json());
 const configPath = path.join(__dirname, 'printer-config.json');
 let printerConfig = {
   type: PrinterTypes.EPSON,
-  interface: 'tcp://192.168.1.100',
+  interface: 'printer:USB001',
   characterSet: 'PC858_EURO',
   removeSpecialCharacters: false,
   lineCharacter: '=',

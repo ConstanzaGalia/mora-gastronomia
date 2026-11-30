@@ -1,5 +1,5 @@
 {
   "type": "EPSON",
-  "interface": "usb",
+  "interface": "printer:USB001",
   "characterSet": "PC858_EURO"
 }
