@@ -26,71 +26,58 @@ function formatShift(shift?: 'MORNING' | 'AFTERNOON' | null): string | undefined
 }
 
 export function generateLabelPDF(labels: LabelData[], filename: string = 'etiquetas-mora.pdf'): void {
-  // Etiqueta: 40mm × 30mm (tamaño real confirmado)
-  const pageWidth = 40;
+  // Debe coincidir con el "Stock" configurado en el driver de la impresora (60 × 30 mm)
+  const pageWidth = 60;
   const pageHeight = 30;
-  
+  const margin = 3;
+  const maxWidth = pageWidth - margin * 2;
+
   const doc = new jsPDF({
+    orientation: 'landscape',
     unit: 'mm',
     format: [pageWidth, pageHeight],
     compress: true
   });
-  
+
+  const writeLines = (text: string, yPos: number, maxLines: number, lineHeight: number): number => {
+    const lines: string[] = doc.splitTextToSize(text, maxWidth).slice(0, maxLines);
+    lines.forEach((line) => {
+      doc.text(line, margin, yPos);
+      yPos += lineHeight;
+    });
+    return yPos;
+  };
+
   labels.forEach((label, index) => {
     if (index > 0) {
-      doc.addPage([pageWidth, pageHeight]);
+      doc.addPage([pageWidth, pageHeight], 'landscape');
     }
-    
-    const leftMargin = 1.5;
-    const rightMargin = 1.5;
-    const maxWidth = pageWidth - leftMargin - rightMargin;
-    let yPos = 3; // Margen superior mínimo
-    const lineSpacing = 2;
-    
-    // Nombre ultra-compacto
-    doc.setFontSize(5);
+
+    let yPos = 6;
+
     doc.setFont('helvetica', 'bold');
-    const nameLines = doc.splitTextToSize(label.name.toUpperCase(), maxWidth);
-    nameLines.forEach((line: string) => {
-      doc.text(line, leftMargin, yPos);
-      yPos += lineSpacing;
-    });
-    
-    // Datos mini
-    doc.setFontSize(4);
+    doc.setFontSize(10);
+    yPos = writeLines(label.name.toUpperCase(), yPos, 2, 4);
+
     doc.setFont('helvetica', 'normal');
-    
-    // Empresa - solo primera línea si es muy largo
-    const companyLines = doc.splitTextToSize(`Emp: ${label.company}`, maxWidth);
-    if (companyLines.length > 0) {
-      doc.text(companyLines[0], leftMargin, yPos);
-      yPos += lineSpacing;
+    doc.setFontSize(7);
+    yPos = writeLines(`Empresa: ${label.company}`, yPos, 1, 3.3);
+
+    const shiftText = formatShift(label.shift);
+    const extraInfo = [label.sector, shiftText].filter(Boolean).join(' | ');
+    if (extraInfo) {
+      yPos = writeLines(extraInfo, yPos, 1, 3.3);
     }
-    
-    // Omitir Sector y Turno para ahorrar espacio
-    // Solo mostrar lo esencial: nombre, empresa y bandeja
-    
-    // Bandeja
-    if (label.selections && label.selections.length > 0) {
-      const mainDish = label.selections.find(s => 
-        s.category.toLowerCase().includes('bandeja') || 
-        s.category.toLowerCase().includes('principal') ||
-        s.category.toLowerCase().includes('plato')
-      );
-      
-      if (mainDish && yPos < pageHeight - 2) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(4.5);
-        const bandejaLines = doc.splitTextToSize(`Band: ${mainDish.option}`, maxWidth);
-        // Limitar a máximo 3 líneas
-        const maxLines = Math.min(bandejaLines.length, 3);
-        for (let i = 0; i < maxLines; i++) {
-          if (yPos < pageHeight - 1) {
-            doc.text(bandejaLines[i], leftMargin, yPos);
-            yPos += lineSpacing;
-          }
-        }
-      }
+
+    const mainDish = label.selections?.find(s => {
+      const category = s.category.toLowerCase();
+      return category.includes('bandeja') || category.includes('principal') || category.includes('plato');
+    });
+
+    if (mainDish) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      writeLines(`Bandeja: ${mainDish.option}`, yPos + 0.5, 2, 3.5);
     }
   });
   
