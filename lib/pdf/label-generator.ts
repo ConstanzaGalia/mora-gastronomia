@@ -26,27 +26,26 @@ function formatShift(shift?: 'MORNING' | 'AFTERNOON' | null): string | undefined
 }
 
 export function generateLabelPDF(labels: LabelData[], filename: string = 'etiquetas-mora.pdf'): void {
-  // Etiqueta: 70mm × 40mm con orientación explícita
-  const doc = new jsPDF({
-    orientation: 'landscape',
-    unit: 'mm',
-    format: [40, 70],
-    compress: false
-  });
-  
+  // Etiqueta: 70mm × 40mm SIN landscape
   const pageWidth = 70;
   const pageHeight = 40;
   
+  const doc = new jsPDF({
+    unit: 'mm',
+    format: [pageWidth, pageHeight],
+    compress: true
+  });
+  
   labels.forEach((label, index) => {
     if (index > 0) {
-      doc.addPage([40, 70], 'landscape');
+      doc.addPage([pageWidth, pageHeight]);
     }
     
     const leftMargin = 2;
     const rightMargin = 2;
     const maxWidth = pageWidth - leftMargin - rightMargin;
-    let yPos = 4;
-    const lineSpacing = 3;
+    let yPos = 6; // Bajar el encabezado (antes era 4)
+    const lineSpacing = 3.5;
     
     // Encabezado
     doc.setFontSize(6);
