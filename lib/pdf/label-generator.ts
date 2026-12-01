@@ -26,9 +26,9 @@ function formatShift(shift?: 'MORNING' | 'AFTERNOON' | null): string | undefined
 }
 
 export function generateLabelPDF(labels: LabelData[], filename: string = 'etiquetas-mora.pdf'): void {
-  // Etiqueta: 70mm × 40mm SIN landscape
-  const pageWidth = 70;
-  const pageHeight = 40;
+  // Etiqueta: 40mm × 30mm (tamaño del software de impresión)
+  const pageWidth = 40;
+  const pageHeight = 30;
   
   const doc = new jsPDF({
     unit: 'mm',
@@ -41,14 +41,14 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       doc.addPage([pageWidth, pageHeight]);
     }
     
-    const leftMargin = 2;
-    const rightMargin = 2;
+    const leftMargin = 1.5;
+    const rightMargin = 1.5;
     const maxWidth = pageWidth - leftMargin - rightMargin;
-    let yPos = 6; // Bajar el encabezado (antes era 4)
-    const lineSpacing = 3.5;
+    let yPos = 3; // Empezar más arriba en etiqueta más chica
+    const lineSpacing = 2.5; // Menos espacio entre líneas
     
-    // Encabezado - alineado a la IZQUIERDA
-    doc.setFontSize(6);
+    // Encabezado - mini
+    doc.setFontSize(5);
     doc.setFont('helvetica', 'bold');
     doc.text('MORA GASTRONOMIA', leftMargin, yPos);
     yPos += lineSpacing;
@@ -58,8 +58,8 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
     doc.line(leftMargin, yPos, pageWidth - rightMargin, yPos);
     yPos += lineSpacing;
     
-    // Nombre - alineado a la IZQUIERDA
-    doc.setFontSize(7);
+    // Nombre - compacto
+    doc.setFontSize(5.5);
     doc.setFont('helvetica', 'bold');
     const nameLines = doc.splitTextToSize(label.name.toUpperCase(), maxWidth);
     nameLines.forEach((line: string) => {
@@ -67,8 +67,8 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       yPos += lineSpacing;
     });
     
-    // Datos compactos
-    doc.setFontSize(5.5);
+    // Datos ultra-compactos
+    doc.setFontSize(4.5);
     doc.setFont('helvetica', 'normal');
     
     // Empresa con ajuste
@@ -105,12 +105,12 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
         s.category.toLowerCase().includes('plato')
       );
       
-      if (mainDish && yPos < pageHeight - 4) {
+      if (mainDish && yPos < pageHeight - 3) {
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6);
+        doc.setFontSize(5);
         const bandejaLines = doc.splitTextToSize(`Band: ${mainDish.option}`, maxWidth);
         bandejaLines.forEach((line: string) => {
-          if (yPos < pageHeight - 2) {
+          if (yPos < pageHeight - 1.5) {
             doc.text(line, leftMargin, yPos);
             yPos += lineSpacing - 0.5;
           }
