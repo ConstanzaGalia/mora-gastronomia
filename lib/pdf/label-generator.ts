@@ -44,8 +44,8 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
     const leftMargin = 1.5;
     const rightMargin = 1.5;
     const maxWidth = pageWidth - leftMargin - rightMargin;
-    let yPos = 3; // Empezar más arriba en etiqueta más chica
-    const lineSpacing = 2.5; // Menos espacio entre líneas
+    let yPos = 4; // Ajustar margen superior
+    const lineSpacing = 2.2; // Reducir más el espaciado
     
     // Encabezado - mini
     doc.setFontSize(5);
@@ -75,7 +75,7 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
     const companyLines = doc.splitTextToSize(`Emp: ${label.company}`, maxWidth);
     companyLines.forEach((line: string) => {
       doc.text(line, leftMargin, yPos);
-      yPos += lineSpacing - 0.5;
+      yPos += lineSpacing - 0.7;
     });
     
     // Sector y Turno
@@ -93,7 +93,7 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       const extraLines = doc.splitTextToSize(extraInfo, maxWidth);
       extraLines.forEach((line: string) => {
         doc.text(line, leftMargin, yPos);
-        yPos += lineSpacing - 0.5;
+        yPos += lineSpacing - 0.7;
       });
     }
     
@@ -105,14 +105,14 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
         s.category.toLowerCase().includes('plato')
       );
       
-      if (mainDish && yPos < pageHeight - 3) {
+      if (mainDish && yPos < pageHeight - 2.5) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(5);
         const bandejaLines = doc.splitTextToSize(`Band: ${mainDish.option}`, maxWidth);
         bandejaLines.forEach((line: string) => {
-          if (yPos < pageHeight - 1.5) {
+          if (yPos < pageHeight - 1) {
             doc.text(line, leftMargin, yPos);
-            yPos += lineSpacing - 0.5;
+            yPos += lineSpacing - 0.7;
           }
         });
       }
