@@ -29,8 +29,9 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
   // Debe coincidir con el "Stock" configurado en el driver de la impresora (60 × 30 mm)
   const pageWidth = 60;
   const pageHeight = 30;
-  const margin = 3;
-  const maxWidth = pageWidth - margin * 2;
+  const marginLeft = 5;
+  const marginRight = 3;
+  const maxWidth = pageWidth - marginLeft - marginRight;
 
   const doc = new jsPDF({
     orientation: 'landscape',
@@ -42,7 +43,7 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
   const writeLines = (text: string, yPos: number, maxLines: number, lineHeight: number): number => {
     const lines: string[] = doc.splitTextToSize(text, maxWidth).slice(0, maxLines);
     lines.forEach((line) => {
-      doc.text(line, margin, yPos);
+      doc.text(line, marginLeft, yPos);
       yPos += lineHeight;
     });
     return yPos;
