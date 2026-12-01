@@ -41,57 +41,63 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       doc.addPage([pageWidth, pageHeight]);
     }
     
-    let yPos = 3.5;
     const leftMargin = 2;
-    const lineSpacing = 2.8;
+    const rightMargin = 2;
+    const maxWidth = pageWidth - leftMargin - rightMargin;
+    let yPos = 4;
+    const lineSpacing = 3;
     
-    // Encabezado mini
-    doc.setFontSize(5.5);
-    doc.setFont('helvetica', 'bold');
-    doc.text('MORA GASTRONOMIA', pageWidth / 2, yPos, { align: 'center' });
-    yPos += lineSpacing + 0.5;
-    
-    // Línea delgada
-    doc.setLineWidth(0.1);
-    doc.line(leftMargin, yPos, pageWidth - leftMargin, yPos);
-    yPos += lineSpacing + 0.5;
-    
-    // Nombre compacto
+    // Encabezado
     doc.setFontSize(6);
-    const nameParts = label.name.toUpperCase().split(' ');
-    if (nameParts.length > 2) {
-      // Si el nombre es muy largo, usar solo nombre y apellido
-      doc.text(`${nameParts[0]} ${nameParts[nameParts.length - 1]}`, pageWidth / 2, yPos, { align: 'center' });
-    } else {
-      doc.text(label.name.toUpperCase(), pageWidth / 2, yPos, { align: 'center' });
-    }
-    yPos += lineSpacing + 1;
-    
-    // Datos mini
-    doc.setFontSize(5);
-    doc.setFont('helvetica', 'normal');
-    
-    // Empresa
-    doc.text(`Emp: ${label.company}`, leftMargin, yPos);
+    doc.setFont('helvetica', 'bold');
+    doc.text('MORA GASTRONOMIA', pageWidth / 2, yPos, { align: 'center', maxWidth: maxWidth });
     yPos += lineSpacing;
     
-    // Sector y Turno en la misma línea si existen
-    const shiftText = formatShift(label.shift);
-    let extraInfo = '';
-    if (label.sector && shiftText) {
-      extraInfo = `Sec: ${label.sector} | T: ${shiftText}`;
-    } else if (label.sector) {
-      extraInfo = `Sector: ${label.sector}`;
-    } else if (shiftText) {
-      extraInfo = `Turno: ${shiftText}`;
-    }
+    // Línea
+    doc.setLineWidth(0.1);
+    doc.line(leftMargin, yPos, pageWidth - rightMargin, yPos);
+    yPos += lineSpacing;
     
-    if (extraInfo) {
-      doc.text(extraInfo, leftMargin, yPos);
+    // Nombre con ajuste automático
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    const nameLines = doc.splitTextToSize(label.name.toUpperCase(), maxWidth);
+    nameLines.forEach((line: string) => {
+      doc.text(line, pageWidth / 2, yPos, { align: 'center' });
       yPos += lineSpacing;
+    });
+    
+    // Datos compactos
+    doc.setFontSize(5.5);
+    doc.setFont('helvetica', 'normal');
+    
+    // Empresa con ajuste
+    const companyLines = doc.splitTextToSize(`Emp: ${label.company}`, maxWidth);
+    companyLines.forEach((line: string) => {
+      doc.text(line, leftMargin, yPos);
+      yPos += lineSpacing - 0.5;
+    });
+    
+    // Sector y Turno
+    const shiftText = formatShift(label.shift);
+    if (label.sector || shiftText) {
+      let extraInfo = '';
+      if (label.sector && shiftText) {
+        extraInfo = `${label.sector} | ${shiftText}`;
+      } else if (label.sector) {
+        extraInfo = label.sector;
+      } else if (shiftText) {
+        extraInfo = shiftText;
+      }
+      
+      const extraLines = doc.splitTextToSize(extraInfo, maxWidth);
+      extraLines.forEach((line: string) => {
+        doc.text(line, leftMargin, yPos);
+        yPos += lineSpacing - 0.5;
+      });
     }
     
-    // Bandeja en negrita
+    // Bandeja
     if (label.selections && label.selections.length > 0) {
       const mainDish = label.selections.find(s => 
         s.category.toLowerCase().includes('bandeja') || 
@@ -99,17 +105,14 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
         s.category.toLowerCase().includes('plato')
       );
       
-      if (mainDish) {
+      if (mainDish && yPos < pageHeight - 4) {
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(5.5);
-        // Acortar "Bandeja" a "Band"
-        const bandejaText = `Band: ${mainDish.option}`;
-        const maxWidth = pageWidth - (leftMargin * 2);
-        const lines = doc.splitTextToSize(bandejaText, maxWidth);
-        lines.forEach((line: string) => {
-          if (yPos < pageHeight - 2) { // Verificar que no se salga
+        doc.setFontSize(6);
+        const bandejaLines = doc.splitTextToSize(`Band: ${mainDish.option}`, maxWidth);
+        bandejaLines.forEach((line: string) => {
+          if (yPos < pageHeight - 2) {
             doc.text(line, leftMargin, yPos);
-            yPos += lineSpacing;
+            yPos += lineSpacing - 0.5;
           }
         });
       }
