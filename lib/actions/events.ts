@@ -39,6 +39,13 @@ function readMethod(raw: FormDataEntryValue | null): PaymentMethod | null {
   return METHODS.includes(value as PaymentMethod) ? value as PaymentMethod : null
 }
 
+const EXPENSE_METHODS = ['EFECTIVO', 'TARJETA'] as const
+
+function readExpenseMethod(raw: FormDataEntryValue | null) {
+  const value = String(raw ?? '')
+  return EXPENSE_METHODS.includes(value as typeof EXPENSE_METHODS[number]) ? value as typeof EXPENSE_METHODS[number] : null
+}
+
 function readGuests(raw: FormDataEntryValue | null) {
   const value = String(raw ?? '').trim()
   if (!value) return null
@@ -127,9 +134,11 @@ export async function saveEventExpense(formData: FormData) {
   const spentOn = readDate(formData.get('spent_on'))
   const concept = String(formData.get('concept') ?? '').trim()
   const amount = parseAmount(String(formData.get('amount') ?? ''))
+  const method = readExpenseMethod(formData.get('method'))
   if (!spentOn) redirectWithError(back, 'La fecha del gasto no es válida.')
   if (!concept) redirectWithError(back, 'El concepto es obligatorio.')
   if (amount == null || amount <= 0) redirectWithError(back, 'El gasto tiene que ser mayor a cero.')
+  if (!method) redirectWithError(back, 'Elegí si fue efectivo o tarjeta.')
 
   const supabase = await createClient()
   const { data: event } = await supabase.from('events').select('id').eq('id', eventId).eq('business_space_id', session.spaceId).maybeSingle()
@@ -141,6 +150,7 @@ export async function saveEventExpense(formData: FormData) {
     spent_on: spentOn,
     concept,
     amount,
+    method,
   })
   if (error) redirectWithError(back, describeError(error))
   refresh(eventId)

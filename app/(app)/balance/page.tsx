@@ -1,5 +1,6 @@
 import { BalanceFilters } from '@/components/balance-filters'
 import { BalanceReturn } from '@/components/balance-return'
+import { ExpensePaymentFields } from '@/components/expense-payment-fields'
 import { DeleteButton } from '@/components/delete-button'
 import { EmptyState } from '@/components/empty-state'
 import { FixedMonthCell } from '@/components/fixed-month-cell'
@@ -21,9 +22,12 @@ import {
   setTrayPrice,
 } from '@/lib/actions/balance'
 import {
+  EXPENSE_METHOD_LABEL,
   balanceFields,
   balanceHref,
   billCompany,
+  expenseCountsAsSupplierCharge,
+  expenseCountsInPeriod,
   priceOn,
   pricesTouching,
   sumCharges,
@@ -33,6 +37,7 @@ import {
   sumSupplierSettled,
   type BalanceQuery,
   type BalanceSection,
+  type ExpenseMethod,
   type PricePoint,
 } from '@/lib/balance'
 import { businessToday, currentMonth, daysBetween, dueLabel, formatDay, formatMoney, formatMonth, formatMonthName, monthRange } from '@/lib/format'
@@ -49,8 +54,8 @@ const SECTION_LABEL: Record<BalanceSection, string> = {
 }
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
-export default async function BalancePage({ searchParams }: { searchParams: Promise<{ mes?: string; anio?: string; vista?: string; error?: string; seccion?: string; empresa?: string }> }) {
-  const { mes, anio, vista: vistaParam, error, seccion: seccionParam, empresa } = await searchParams
+export default async function BalancePage({ searchParams }: { searchParams: Promise<{ mes?: string; anio?: string; vista?: string; error?: string; seccion?: string; empresa?: string; proveedor?: string }> }) {
+  const { mes, anio, vista: vistaParam, error, seccion: seccionParam, empresa, proveedor: proveedorParam } = await searchParams
   const vista = vistaParam === 'anio' ? 'anio' : 'mes'
   const month = mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? mes : currentMonth()
   const year = anio && /^\d{4}$/.test(anio) ? anio : month.slice(0, 4)
@@ -64,7 +69,8 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
   assertRole(session, ['ORG_ADMIN', 'SPACE_ADMIN'])
   assertViandasSpace(session)
   const supabase = await createClient()
-  const query: BalanceQuery = { vista, month, year, seccion, empresa: seccion === 'empresas' ? empresa : undefined }
+  const proveedor = proveedorParam === 'ninguno' || /^[0-9a-f-]{36}$/i.test(proveedorParam ?? '') ? proveedorParam : undefined
+  const query: BalanceQuery = { vista, month, year, seccion, empresa: seccion === 'empresas' ? empresa : undefined, proveedor: seccion === 'gastos' ? proveedor : undefined }
 
   const [
     { data: companies },
@@ -86,8 +92,8 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
     supabase.from('company_tray_prices').select('id, company_id, effective_from, unit_price').eq('business_space_id', session.spaceId),
     supabase.from('company_charges').select('id, company_id, charged_on, concept, amount').eq('business_space_id', session.spaceId).lte('charged_on', end).order('charged_on', { ascending: false }),
     supabase.from('company_payments').select('id, company_id, paid_on, amount, note').eq('business_space_id', session.spaceId).lte('paid_on', end).order('paid_on', { ascending: false }),
-    supabase.from('space_expenses').select('id, spent_on, concept, amount, supplier_id').eq('business_space_id', session.spaceId).gte('spent_on', start).lte('spent_on', end).order('spent_on', { ascending: false }),
-    supabase.from('space_expenses').select('id, supplier_id, spent_on, amount').eq('business_space_id', session.spaceId).not('supplier_id', 'is', null).lte('spent_on', end),
+    supabase.from('space_expenses').select('id, spent_on, concept, amount, supplier_id, method').eq('business_space_id', session.spaceId).gte('spent_on', start).lte('spent_on', end).order('spent_on', { ascending: false }),
+    supabase.from('space_expenses').select('id, supplier_id, spent_on, amount, method').eq('business_space_id', session.spaceId).not('supplier_id', 'is', null).lte('spent_on', end),
     supabase.rpc('tray_days_until', { p_space_id: session.spaceId, p_until: end }),
     supabase.rpc('extra_tray_days_until', { p_space_id: session.spaceId, p_until: end }),
     supabase.from('gastronomic_categories').select('id').eq('business_space_id', session.spaceId).eq('slug', 'bandeja').maybeSingle(),
@@ -105,7 +111,9 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
   const extraDays = (extraTrayDays ?? []).map((day) => ({ ...day, trays: Number(day.trays) }))
   const allDays = [...days, ...extraDays]
   const expenseRows = (expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) }))
-  const supplierChargeRows = (supplierCharges ?? []).map((charge) => ({ ...charge, amount: Number(charge.amount), supplier_id: charge.supplier_id as string }))
+  const supplierChargeRows = (supplierCharges ?? [])
+    .map((charge) => ({ ...charge, amount: Number(charge.amount), supplier_id: charge.supplier_id as string }))
+    .filter((charge) => expenseCountsAsSupplierCharge(charge))
   const supplierRows = (supplierPayments ?? []).map((payment) => ({ ...payment, amount: Number(payment.amount) }))
   const periodSupplierRows = supplierRows.filter((payment) => payment.paid_on >= start)
   const fixedRows = (fixedMonths ?? []).map((row) => ({ ...row, amount: row.amount == null ? null : Number(row.amount) }))
@@ -142,11 +150,13 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
   const supplierCharged = supplierChargeRows.reduce((sum, charge) => sum + charge.amount, 0)
   const supplierSettled = sumSupplierSettled(supplierRows)
   const ownDebt = round(Math.max(0, supplierCharged - supplierSettled))
-  const looseSpent = expenseRows.filter((expense) => !expense.supplier_id).reduce((sum, expense) => sum + expense.amount, 0)
-  const spent = round(looseSpent + sumPaidSuppliers(supplierRows, start, end) + sumPaidFixed(fixedRows, start, end))
+  const paidExpenses = expenseRows.filter((expense) => expenseCountsInPeriod(expense)).reduce((sum, expense) => sum + expense.amount, 0)
+  const spent = round(paidExpenses + sumPaidSuppliers(supplierRows, start, end) + sumPaidFixed(fixedRows, start, end))
   const result = round(collected - spent)
   const open = seccion === 'empresas' ? accounts.find((account) => account.id === empresa) : undefined
   const activeSuppliers = (suppliers ?? []).filter((supplier) => supplier.active)
+  const filterSuppliers = (suppliers ?? []).filter((supplier) => supplier.active || expenseRows.some((expense) => expense.supplier_id === supplier.id))
+  if (query.proveedor && query.proveedor !== 'ninguno' && !(suppliers ?? []).some((supplier) => supplier.id === query.proveedor)) query.proveedor = undefined
   const visibleFixed = (fixedExpenses ?? []).filter((expense) => expense.active || fixedRows.some((row) => row.fixed_expense_id === expense.id))
 
   const yearMonths = vista === 'anio'
@@ -159,7 +169,7 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
         }, 0)
         const monthCollected = sumPayments(paymentRows, null, range.start, range.end)
         const monthSpent = round(
-          expenseRows.reduce((sum, expense) => !expense.supplier_id && expense.spent_on >= range.start && expense.spent_on <= range.end ? sum + expense.amount : sum, 0)
+          expenseRows.reduce((sum, expense) => expenseCountsInPeriod(expense) && expense.spent_on >= range.start && expense.spent_on <= range.end ? sum + expense.amount : sum, 0)
           + sumPaidSuppliers(supplierRows, range.start, range.end)
           + sumPaidFixed(fixedRows, range.start, range.end),
         )
@@ -174,7 +184,7 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
         title="Balance"
         description={`Bandejas, otros cargos y gastos de ${periodLabel}.`}
       />
-      <BalanceFilters vista={vista} month={month} year={year} seccion={seccion} empresa={open?.id} />
+      <BalanceFilters vista={vista} month={month} year={year} seccion={seccion} empresa={open?.id} proveedor={query.proveedor} suppliers={filterSuppliers} />
       {error && <p className="error-banner">{error}</p>}
       {!bandeja && <p className="error-banner">No hay una categoría con identificador bandeja. Esas elecciones no se facturan.</p>}
       <div className="stats-grid balance-stats">
@@ -254,42 +264,15 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
       ))}
 
       {seccion === 'gastos' && (
-        <section className="panel">
-          <div className="panel-heading">
-            <div><h2>Gastos del {periodName}</h2><p className="muted">Insumos y otros gastos. Si los vinculás a un proveedor, entran en su cuenta corriente.</p></div>
-            <FormDialog title="Anotar gasto" trigger="Anotar gasto" action={saveExpense} formClassName="balance-form dialog-form">
-              <BalanceReturn query={query} />
-              <label className="field">Fecha<input type="date" name="spent_on" defaultValue={priceDate} required /></label>
-              <label className="field">Concepto / n de factura<input name="concept" placeholder="Insumos, flete, n de factura…" required /></label>
-              <label className="field">Monto<input name="amount" inputMode="decimal" placeholder="0,00" required /></label>
-              <label className="field">Proveedor
-                <select name="supplier_id" defaultValue="">
-                  <option value="">Sin proveedor</option>
-                  {activeSuppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
-                </select>
-              </label>
-              <button className="primary-button" type="submit">Anotar gasto</button>
-            </FormDialog>
-          </div>
-          {expenseRows.length === 0 ? <p className="muted ledger-empty">Todavía no hay gastos en este {periodName}.</p> : (
-            <div className="table-wrap">
-              <table className="balance-table">
-                <thead><tr><th>FECHA</th><th>CONCEPTO / N DE FACTURA</th><th>PROVEEDOR</th><th className="num">MONTO</th><th></th></tr></thead>
-                <tbody>
-                  {expenseRows.map((expense) => (
-                    <tr key={expense.id}>
-                      <td>{formatDay(expense.spent_on)}</td>
-                      <td>{expense.concept}</td>
-                      <td>{(suppliers ?? []).find((supplier) => supplier.id === expense.supplier_id)?.name ?? '—'}</td>
-                      <td className="num">{formatMoney(expense.amount)}</td>
-                      <td className="row-action"><DeleteButton action={deleteExpense} name={expense.concept} fields={{ id: expense.id, ...balanceFields(query) }} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+        <ExpensesSection
+          expenses={expenseRows}
+          suppliers={suppliers ?? []}
+          proveedor={query.proveedor}
+          periodName={periodName}
+          priceDate={priceDate}
+          activeSuppliers={activeSuppliers}
+          query={query}
+        />
       )}
 
       {seccion === 'proveedores' && (
@@ -382,6 +365,77 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
         </section>
       )}
     </div>
+  )
+}
+
+function ExpensesSection({
+  expenses,
+  suppliers,
+  proveedor,
+  periodName,
+  priceDate,
+  activeSuppliers,
+  query,
+}: {
+  expenses: { id: string; spent_on: string; concept: string; amount: number; supplier_id: string | null; method: ExpenseMethod | null }[]
+  suppliers: { id: string; name: string }[]
+  proveedor?: string
+  periodName: string
+  priceDate: string
+  activeSuppliers: { id: string; name: string }[]
+  query: BalanceQuery
+}) {
+  const visible = expenses.filter((expense) => {
+    if (!proveedor) return true
+    if (proveedor === 'ninguno') return !expense.supplier_id
+    return expense.supplier_id === proveedor
+  })
+  const total = visible.reduce((sum, expense) => sum + expense.amount, 0)
+  const supplierName = proveedor && proveedor !== 'ninguno' ? suppliers.find((supplier) => supplier.id === proveedor)?.name : undefined
+  const title = supplierName ? `Gastos de ${supplierName}` : proveedor === 'ninguno' ? 'Gastos sin proveedor' : `Gastos del ${periodName}`
+  const countLabel = visible.length === 1 ? '1 factura' : `${visible.length} facturas`
+  const hint = proveedor && visible.length
+    ? `${countLabel} · ${formatMoney(total)}. Efectivo y tarjeta entran en los gastos; cuenta corriente queda en la deuda.`
+    : 'Efectivo y tarjeta entran en este período. Cuenta corriente queda en la deuda del proveedor hasta que anotes el pago.'
+  const empty = supplierName
+    ? `${supplierName} no tiene gastos en este ${periodName}.`
+    : proveedor === 'ninguno'
+      ? `No hay gastos sin proveedor en este ${periodName}.`
+      : `Todavía no hay gastos en este ${periodName}.`
+
+  return (
+    <section className="panel">
+      <div className="panel-heading">
+        <div>
+          <h2>{title}</h2>
+          <p className="muted">{hint}</p>
+        </div>
+        <FormDialog title="Anotar gasto" trigger="Anotar gasto" action={saveExpense} formClassName="balance-form dialog-form">
+          <BalanceReturn query={query} />
+          <ExpensePaymentFields suppliers={activeSuppliers} defaultDate={priceDate} />
+          <button className="primary-button" type="submit">Anotar gasto</button>
+        </FormDialog>
+      </div>
+      {visible.length === 0 ? <p className="muted ledger-empty">{empty}</p> : (
+        <div className="table-wrap">
+          <table className="balance-table">
+            <thead><tr><th>FECHA</th><th>CONCEPTO / N DE FACTURA</th><th>PROVEEDOR</th><th>MEDIO</th><th className="num">MONTO</th><th></th></tr></thead>
+            <tbody>
+              {visible.map((expense) => (
+                <tr key={expense.id}>
+                  <td>{formatDay(expense.spent_on)}</td>
+                  <td>{expense.concept}</td>
+                  <td>{suppliers.find((supplier) => supplier.id === expense.supplier_id)?.name ?? '—'}</td>
+                  <td>{expense.method ? EXPENSE_METHOD_LABEL[expense.method] : '—'}</td>
+                  <td className="num">{formatMoney(expense.amount)}</td>
+                  <td className="row-action"><DeleteButton action={deleteExpense} name={expense.concept} fields={{ id: expense.id, ...balanceFields(query) }} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   )
 }
 

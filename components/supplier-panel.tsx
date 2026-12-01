@@ -6,7 +6,7 @@ import { DeleteButton } from '@/components/delete-button'
 import { EmptyState } from '@/components/empty-state'
 import { SupplierPaymentForm } from '@/components/supplier-payment-form'
 import { deleteSupplier, deleteSupplierPayment, saveSupplier, setSupplierPaymentStatus } from '@/lib/actions/balance'
-import { balanceFields, isSupplierSettled, sumSupplierSettled, type BalanceQuery } from '@/lib/balance'
+import { balanceFields, balanceHref, isSupplierSettled, sumSupplierSettled, type BalanceQuery } from '@/lib/balance'
 import { formatDay, formatMoney } from '@/lib/format'
 
 const METHODS = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', ECHEQ: 'eCheq' } as const
@@ -93,7 +93,7 @@ export function SupplierPanel({
                 const saldo = cargos - applied
                 return (
                   <tr key={supplier.id}>
-                    <td>{supplier.name}</td>
+                    <td><a className="text-button" href={balanceHref({ ...query, seccion: 'gastos', proveedor: supplier.id, empresa: undefined })}>{supplier.name}</a></td>
                     <td className="num">{formatMoney(cargos)}</td>
                     <td className="num">{formatMoney(applied)}</td>
                     <td className="num">{formatMoney(pending)}</td>
