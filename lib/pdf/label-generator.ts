@@ -26,8 +26,8 @@ function formatShift(shift?: 'MORNING' | 'AFTERNOON' | null): string | undefined
 }
 
 export function generateLabelPDF(labels: LabelData[], filename: string = 'etiquetas-mora.pdf'): void {
-  // Etiqueta: 40mm × 30mm (tamaño del software de impresión)
-  const pageWidth = 40;
+  // Etiqueta: 50mm × 30mm (más ancho para que no se corte)
+  const pageWidth = 50;
   const pageHeight = 30;
   
   const doc = new jsPDF({
@@ -41,14 +41,14 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       doc.addPage([pageWidth, pageHeight]);
     }
     
-    const leftMargin = 1.5;
-    const rightMargin = 1.5;
+    const leftMargin = 2;
+    const rightMargin = 2;
     const maxWidth = pageWidth - leftMargin - rightMargin;
-    let yPos = 3.5; // Margen superior reducido
-    const lineSpacing = 2.2;
+    let yPos = 4; // Margen superior
+    const lineSpacing = 2.5;
     
-    // Nombre - más chico
-    doc.setFontSize(5);
+    // Nombre
+    doc.setFontSize(6);
     doc.setFont('helvetica', 'bold');
     const nameLines = doc.splitTextToSize(label.name.toUpperCase(), maxWidth);
     nameLines.forEach((line: string) => {
@@ -56,15 +56,15 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       yPos += lineSpacing;
     });
     
-    // Datos - más chicos
-    doc.setFontSize(4);
+    // Datos
+    doc.setFontSize(5);
     doc.setFont('helvetica', 'normal');
     
     // Empresa con ajuste
     const companyLines = doc.splitTextToSize(`Emp: ${label.company}`, maxWidth);
     companyLines.forEach((line: string) => {
       doc.text(line, leftMargin, yPos);
-      yPos += lineSpacing - 0.7;
+      yPos += lineSpacing - 0.5;
     });
     
     // Sector y Turno
@@ -82,7 +82,7 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       const extraLines = doc.splitTextToSize(extraInfo, maxWidth);
       extraLines.forEach((line: string) => {
         doc.text(line, leftMargin, yPos);
-        yPos += lineSpacing - 0.7;
+        yPos += lineSpacing - 0.5;
       });
     }
     
@@ -96,12 +96,12 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       
       if (mainDish && yPos < pageHeight - 2.5) {
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(4.5);
+        doc.setFontSize(5.5);
         const bandejaLines = doc.splitTextToSize(`Band: ${mainDish.option}`, maxWidth);
         bandejaLines.forEach((line: string) => {
           if (yPos < pageHeight - 1) {
             doc.text(line, leftMargin, yPos);
-            yPos += lineSpacing - 0.7;
+            yPos += lineSpacing - 0.5;
           }
         });
       }
