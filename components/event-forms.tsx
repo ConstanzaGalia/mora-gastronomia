@@ -99,6 +99,17 @@ export function PaymentButton({
   )
 }
 
+export function EventExpenseMethodField() {
+  return (
+    <label className="field">Medio
+      <select name="method" defaultValue="EFECTIVO" required>
+        <option value="EFECTIVO">Efectivo</option>
+        <option value="TARJETA">Tarjeta</option>
+      </select>
+    </label>
+  )
+}
+
 // Botón flotante "+" para anotar un gasto rápido (pensado para el celular).
 export function ExpenseFab({
   eventId,
@@ -121,6 +132,7 @@ export function ExpenseFab({
       )}
       <label className="field">Concepto<input name="concept" placeholder="Compras, flete, personal…" required /></label>
       <label className="field">Monto<input name="amount" inputMode="decimal" placeholder="0,00" required /></label>
+      <EventExpenseMethodField />
       <label className="field">Fecha<input type="date" name="spent_on" defaultValue={businessToday()} required /></label>
       <button className="primary-button" type="submit">Anotar gasto</button>
     </FormDialog>

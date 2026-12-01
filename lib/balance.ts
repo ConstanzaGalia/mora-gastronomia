@@ -116,12 +116,36 @@ export function sumPaidFixed(rows: { year: number; month: number; status: string
 
 export type BalanceSection = 'empresas' | 'gastos' | 'proveedores' | 'echeqs' | 'fijos'
 
+export type ExpenseMethod = 'EFECTIVO' | 'TARJETA' | 'CUENTA_CORRIENTE'
+
+export const EXPENSE_METHOD_LABEL: Record<ExpenseMethod, string> = {
+  EFECTIVO: 'Efectivo',
+  TARJETA: 'Tarjeta',
+  CUENTA_CORRIENTE: 'Cuenta corriente',
+}
+
+type ExpenseSettlement = { method: ExpenseMethod | null; supplier_id: string | null }
+
+/** Efectivo y tarjeta entran en los gastos del período. Cuenta corriente no, hasta que se pague. */
+export function expenseCountsInPeriod(expense: ExpenseSettlement) {
+  if (expense.method === 'EFECTIVO' || expense.method === 'TARJETA') return true
+  if (expense.method === 'CUENTA_CORRIENTE') return false
+  return !expense.supplier_id
+}
+
+/** Solo la cuenta corriente (y los cargos viejos con proveedor) suman deuda. */
+export function expenseCountsAsSupplierCharge(expense: ExpenseSettlement) {
+  if (!expense.supplier_id) return false
+  return expense.method == null || expense.method === 'CUENTA_CORRIENTE'
+}
+
 export type BalanceQuery = {
   vista: 'mes' | 'anio'
   month: string
   year: string
   seccion?: BalanceSection
   empresa?: string
+  proveedor?: string
 }
 
 export function balanceHref(query: BalanceQuery) {
@@ -131,6 +155,7 @@ export function balanceHref(query: BalanceQuery) {
   params.set('anio', query.year)
   if (query.seccion && query.seccion !== 'empresas') params.set('seccion', query.seccion)
   if (query.empresa) params.set('empresa', query.empresa)
+  if (query.proveedor) params.set('proveedor', query.proveedor)
   return `/balance?${params}`
 }
 
@@ -142,5 +167,6 @@ export function balanceFields(query: BalanceQuery) {
   }
   if (query.seccion && query.seccion !== 'empresas') fields.seccion = query.seccion
   if (query.empresa) fields.empresa = query.empresa
+  if (query.proveedor) fields.proveedor = query.proveedor
   return fields
 }

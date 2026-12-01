@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { assertRole, requireSession } from '@/lib/session'
-import { balanceHref, type BalanceSection } from '@/lib/balance'
+import { balanceHref, type BalanceSection, type ExpenseMethod } from '@/lib/balance'
 import { currentMonth, describeError, parseAmount } from '@/lib/format'
 import { redirectWithError } from '@/lib/redirect-error'
 
@@ -12,6 +12,7 @@ function balancePath(formData: FormData) {
   const month = String(formData.get('mes') ?? '')
   const section = String(formData.get('seccion') ?? '')
   const company = String(formData.get('empresa') ?? '')
+  const supplier = String(formData.get('proveedor') ?? '')
   const sections: BalanceSection[] = ['empresas', 'gastos', 'proveedores', 'echeqs', 'fijos']
   return balanceHref({
     vista: formData.get('vista') === 'anio' && /^\d{4}$/.test(year) ? 'anio' : 'mes',
@@ -19,7 +20,15 @@ function balancePath(formData: FormData) {
     year: /^\d{4}$/.test(year) ? year : currentMonth().slice(0, 4),
     seccion: sections.includes(section as BalanceSection) ? section as BalanceSection : undefined,
     empresa: /^[0-9a-f-]{36}$/i.test(company) ? company : undefined,
+    proveedor: supplier === 'ninguno' || /^[0-9a-f-]{36}$/i.test(supplier) ? supplier : undefined,
   })
+}
+
+const EXPENSE_METHODS: ExpenseMethod[] = ['EFECTIVO', 'TARJETA', 'CUENTA_CORRIENTE']
+
+function readExpenseMethod(raw: FormDataEntryValue | null): ExpenseMethod | null {
+  const value = String(raw ?? '')
+  return EXPENSE_METHODS.includes(value as ExpenseMethod) ? value as ExpenseMethod : null
 }
 
 function readDate(raw: FormDataEntryValue | null) {
@@ -124,9 +133,12 @@ export async function saveExpense(formData: FormData) {
   const concept = String(formData.get('concept') ?? '').trim()
   const amount = parseAmount(String(formData.get('amount') ?? ''))
   const supplierId = String(formData.get('supplier_id') ?? '').trim()
+  const method = readExpenseMethod(formData.get('method'))
   if (!spentOn) redirectWithError(back, 'La fecha del gasto no es válida.')
   if (!concept) redirectWithError(back, 'El concepto del gasto es obligatorio.')
   if (amount == null || amount <= 0) redirectWithError(back, 'El gasto tiene que ser mayor a cero.')
+  if (!method) redirectWithError(back, 'Elegí si fue efectivo, tarjeta o cuenta corriente.')
+  if (method === 'CUENTA_CORRIENTE' && !supplierId) redirectWithError(back, 'La cuenta corriente necesita un proveedor.')
   if (supplierId && !(await supplierInSpace(supplierId, session.spaceId))) redirectWithError(back, 'No encontramos ese proveedor.')
 
   const supabase = await createClient()
@@ -136,6 +148,7 @@ export async function saveExpense(formData: FormData) {
     concept,
     amount,
     supplier_id: supplierId || null,
+    method,
   }
   const query = id
     ? supabase.from('space_expenses').update(payload).eq('id', id).eq('business_space_id', session.spaceId)

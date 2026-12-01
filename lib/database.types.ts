@@ -853,6 +853,7 @@ export type Database = {
           created_at: string
           event_id: string
           id: string
+          method: Database["public"]["Enums"]["expense_method"] | null
           spent_on: string
           updated_at: string
         }
@@ -863,6 +864,7 @@ export type Database = {
           created_at?: string
           event_id: string
           id?: string
+          method?: Database["public"]["Enums"]["expense_method"] | null
           spent_on: string
           updated_at?: string
         }
@@ -873,6 +875,7 @@ export type Database = {
           created_at?: string
           event_id?: string
           id?: string
+          method?: Database["public"]["Enums"]["expense_method"] | null
           spent_on?: string
           updated_at?: string
         }
@@ -1822,6 +1825,7 @@ export type Database = {
           concept: string
           created_at: string
           id: string
+          method: Database["public"]["Enums"]["expense_method"] | null
           spent_on: string
           supplier_id: string | null
           updated_at: string
@@ -1832,6 +1836,7 @@ export type Database = {
           concept: string
           created_at?: string
           id?: string
+          method?: Database["public"]["Enums"]["expense_method"] | null
           spent_on: string
           supplier_id?: string | null
           updated_at?: string
@@ -1842,6 +1847,7 @@ export type Database = {
           concept?: string
           created_at?: string
           id?: string
+          method?: Database["public"]["Enums"]["expense_method"] | null
           spent_on?: string
           supplier_id?: string | null
           updated_at?: string
@@ -2167,6 +2173,7 @@ export type Database = {
       app_role: "ORG_ADMIN" | "SPACE_ADMIN" | "KITCHEN" | "COMPANY_ADMIN" | "EMPLOYEE" | "SCOPED"
       calendar_week_status: "DRAFT" | "PUBLISHED"
       event_status: "BORRADOR" | "CONFIRMADO" | "REALIZADO" | "CANCELADO"
+      expense_method: "EFECTIVO" | "TARJETA" | "CUENTA_CORRIENTE"
       market_order_status: "RECIBIDO" | "CONFIRMADO" | "ENTREGADO" | "CANCELADO"
       meal_shift: "MORNING" | "AFTERNOON"
       fixed_month_status: "PENDIENTE" | "PAGADO" | "NO_APLICA"
@@ -2305,6 +2312,7 @@ export const Constants = {
       app_role: ["ORG_ADMIN", "SPACE_ADMIN", "KITCHEN", "COMPANY_ADMIN", "EMPLOYEE", "SCOPED"],
       calendar_week_status: ["DRAFT", "PUBLISHED"],
       event_status: ["BORRADOR", "CONFIRMADO", "REALIZADO", "CANCELADO"],
+      expense_method: ["EFECTIVO", "TARJETA", "CUENTA_CORRIENTE"],
       market_order_status: ["RECIBIDO", "CONFIRMADO", "ENTREGADO", "CANCELADO"],
       meal_shift: ["MORNING", "AFTERNOON"],
       fixed_month_status: ["PENDIENTE", "PAGADO", "NO_APLICA"],

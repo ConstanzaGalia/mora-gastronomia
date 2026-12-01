@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { DeleteButton } from '@/components/delete-button'
-import { EventFields, ExpenseFab, PaymentButton } from '@/components/event-forms'
+import { EventExpenseMethodField, EventFields, ExpenseFab, PaymentButton } from '@/components/event-forms'
 import { FormDialog } from '@/components/form-dialog'
 import { PageHeader } from '@/components/page-header'
 import { StatusBadge } from '@/components/status-badge'
@@ -13,6 +13,7 @@ import {
   saveEvent,
   saveEventExpense,
 } from '@/lib/actions/events'
+import { EXPENSE_METHOD_LABEL } from '@/lib/balance'
 import {
   EVENT_STATUS_LABEL,
   EVENT_STATUS_TONE,
@@ -43,7 +44,7 @@ export default async function EventoPage({
 
   const [{ data: event }, { data: expenses }, { data: payments }] = await Promise.all([
     supabase.from('events').select('*').eq('id', id).eq('business_space_id', session.spaceId).maybeSingle(),
-    supabase.from('event_expenses').select('id, spent_on, concept, amount').eq('event_id', id).eq('business_space_id', session.spaceId).order('spent_on', { ascending: false }),
+    supabase.from('event_expenses').select('id, spent_on, concept, amount, method').eq('event_id', id).eq('business_space_id', session.spaceId).order('spent_on', { ascending: false }),
     supabase.from('event_payments').select('id, paid_on, amount, method, note').eq('event_id', id).eq('business_space_id', session.spaceId).order('paid_on', { ascending: false }),
   ])
   if (!event) notFound()
@@ -148,6 +149,7 @@ export default async function EventoPage({
             <label className="field">Fecha<input type="date" name="spent_on" defaultValue={event.event_on} required /></label>
             <label className="field">Concepto<input name="concept" required /></label>
             <label className="field">Monto<input name="amount" inputMode="decimal" placeholder="0,00" required /></label>
+            <EventExpenseMethodField />
             <button className="primary-button" type="submit">Anotar gasto</button>
           </FormDialog>
         }
@@ -158,7 +160,7 @@ export default async function EventoPage({
           <LedgerRow
             key={row.id}
             title={row.concept}
-            detail={formatDay(row.spent_on)}
+            detail={row.method ? `${formatDay(row.spent_on)} · ${EXPENSE_METHOD_LABEL[row.method]}` : formatDay(row.spent_on)}
             amount={row.amount}
             deleteName={row.concept}
             deleteAction={deleteEventExpense}
