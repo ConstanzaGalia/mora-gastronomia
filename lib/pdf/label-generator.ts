@@ -44,22 +44,11 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
     const leftMargin = 1.5;
     const rightMargin = 1.5;
     const maxWidth = pageWidth - leftMargin - rightMargin;
-    let yPos = 4; // Ajustar margen superior
-    const lineSpacing = 2.2; // Reducir más el espaciado
+    let yPos = 3.5; // Margen superior reducido
+    const lineSpacing = 2.2;
     
-    // Encabezado - mini
+    // Nombre - más chico
     doc.setFontSize(5);
-    doc.setFont('helvetica', 'bold');
-    doc.text('MORA GASTRONOMIA', leftMargin, yPos);
-    yPos += lineSpacing;
-    
-    // Línea
-    doc.setLineWidth(0.1);
-    doc.line(leftMargin, yPos, pageWidth - rightMargin, yPos);
-    yPos += lineSpacing;
-    
-    // Nombre - compacto
-    doc.setFontSize(5.5);
     doc.setFont('helvetica', 'bold');
     const nameLines = doc.splitTextToSize(label.name.toUpperCase(), maxWidth);
     nameLines.forEach((line: string) => {
@@ -67,8 +56,8 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       yPos += lineSpacing;
     });
     
-    // Datos ultra-compactos
-    doc.setFontSize(4.5);
+    // Datos - más chicos
+    doc.setFontSize(4);
     doc.setFont('helvetica', 'normal');
     
     // Empresa con ajuste
@@ -107,7 +96,7 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       
       if (mainDish && yPos < pageHeight - 2.5) {
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(5);
+        doc.setFontSize(4.5);
         const bandejaLines = doc.splitTextToSize(`Band: ${mainDish.option}`, maxWidth);
         bandejaLines.forEach((line: string) => {
           if (yPos < pageHeight - 1) {
