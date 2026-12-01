@@ -26,7 +26,7 @@ function formatShift(shift?: 'MORNING' | 'AFTERNOON' | null): string | undefined
 }
 
 export function generateLabelPDF(labels: LabelData[], filename: string = 'etiquetas-mora.pdf'): void {
-  // Etiqueta: 70mm × 40mm (EXACTO)
+  // Etiqueta: 70mm × 40mm
   const pageWidth = 70;
   const pageHeight = 40;
   
@@ -41,47 +41,57 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       doc.addPage([pageWidth, pageHeight]);
     }
     
-    let yPos = 4;
+    let yPos = 3.5;
     const leftMargin = 2;
+    const lineSpacing = 2.8;
     
-    // Encabezado compacto
-    doc.setFontSize(6.5);
+    // Encabezado mini
+    doc.setFontSize(5.5);
     doc.setFont('helvetica', 'bold');
     doc.text('MORA GASTRONOMIA', pageWidth / 2, yPos, { align: 'center' });
-    yPos += 3;
+    yPos += lineSpacing + 0.5;
     
-    // Línea
+    // Línea delgada
     doc.setLineWidth(0.1);
     doc.line(leftMargin, yPos, pageWidth - leftMargin, yPos);
-    yPos += 3;
+    yPos += lineSpacing + 0.5;
     
-    // Nombre
-    doc.setFontSize(7);
-    doc.text(label.name.toUpperCase(), pageWidth / 2, yPos, { align: 'center' });
-    yPos += 4;
+    // Nombre compacto
+    doc.setFontSize(6);
+    const nameParts = label.name.toUpperCase().split(' ');
+    if (nameParts.length > 2) {
+      // Si el nombre es muy largo, usar solo nombre y apellido
+      doc.text(`${nameParts[0]} ${nameParts[nameParts.length - 1]}`, pageWidth / 2, yPos, { align: 'center' });
+    } else {
+      doc.text(label.name.toUpperCase(), pageWidth / 2, yPos, { align: 'center' });
+    }
+    yPos += lineSpacing + 1;
     
-    // Datos ultra-compactos
-    doc.setFontSize(5.5);
+    // Datos mini
+    doc.setFontSize(5);
     doc.setFont('helvetica', 'normal');
     
     // Empresa
-    doc.text(`Empresa: ${label.company}`, leftMargin, yPos);
-    yPos += 3;
+    doc.text(`Emp: ${label.company}`, leftMargin, yPos);
+    yPos += lineSpacing;
     
-    // Turno (si existe)
+    // Sector y Turno en la misma línea si existen
     const shiftText = formatShift(label.shift);
-    if (shiftText && label.sector) {
-      doc.text(`Sector: ${label.sector} - Turno: ${shiftText}`, leftMargin, yPos);
-      yPos += 3;
+    let extraInfo = '';
+    if (label.sector && shiftText) {
+      extraInfo = `Sec: ${label.sector} | T: ${shiftText}`;
     } else if (label.sector) {
-      doc.text(`Sector: ${label.sector}`, leftMargin, yPos);
-      yPos += 3;
+      extraInfo = `Sector: ${label.sector}`;
     } else if (shiftText) {
-      doc.text(`Turno: ${shiftText}`, leftMargin, yPos);
-      yPos += 3;
+      extraInfo = `Turno: ${shiftText}`;
     }
     
-    // Bandeja
+    if (extraInfo) {
+      doc.text(extraInfo, leftMargin, yPos);
+      yPos += lineSpacing;
+    }
+    
+    // Bandeja en negrita
     if (label.selections && label.selections.length > 0) {
       const mainDish = label.selections.find(s => 
         s.category.toLowerCase().includes('bandeja') || 
@@ -91,11 +101,16 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       
       if (mainDish) {
         doc.setFont('helvetica', 'bold');
-        const bandejaText = `Bandeja: ${mainDish.option}`;
-        const bandejaLines = doc.splitTextToSize(bandejaText, pageWidth - (leftMargin * 2));
-        bandejaLines.forEach((line: string) => {
-          doc.text(line, leftMargin, yPos);
-          yPos += 3;
+        doc.setFontSize(5.5);
+        // Acortar "Bandeja" a "Band"
+        const bandejaText = `Band: ${mainDish.option}`;
+        const maxWidth = pageWidth - (leftMargin * 2);
+        const lines = doc.splitTextToSize(bandejaText, maxWidth);
+        lines.forEach((line: string) => {
+          if (yPos < pageHeight - 2) { // Verificar que no se salga
+            doc.text(line, leftMargin, yPos);
+            yPos += lineSpacing;
+          }
         });
       }
     }
