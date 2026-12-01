@@ -25,6 +25,16 @@ function formatShift(shift?: 'MORNING' | 'AFTERNOON' | null): string | undefined
   return shift === 'MORNING' ? 'Mañana' : 'Tarde';
 }
 
+function findSelection(
+  selections: LabelData['selections'],
+  matchers: string[]
+): { category: string; option: string } | undefined {
+  return selections?.find(s => {
+    const category = s.category.toLowerCase();
+    return matchers.some(m => category.includes(m));
+  });
+}
+
 export function generateLabelPDF(labels: LabelData[], filename: string = 'etiquetas-mora.pdf'): void {
   // Debe coincidir con el "Stock" configurado en el driver de la impresora (60 × 30 mm)
   const pageWidth = 60;
@@ -70,15 +80,21 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
       yPos = writeLines(extraInfo, yPos, 1, 3.3);
     }
 
-    const mainDish = label.selections?.find(s => {
-      const category = s.category.toLowerCase();
-      return category.includes('bandeja') || category.includes('principal') || category.includes('plato');
-    });
+    const mainDish = findSelection(label.selections, ['bandeja', 'principal', 'plato']);
+    const drink = findSelection(label.selections, ['bebida']);
+
+    const bandejaMaxLines = drink ? 1 : 2;
 
     if (mainDish) {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
-      writeLines(`Bandeja: ${mainDish.option}`, yPos + 0.5, 2, 3.5);
+      yPos = writeLines(`Bandeja: ${mainDish.option}`, yPos + 0.5, bandejaMaxLines, 3.5);
+    }
+
+    if (drink) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      writeLines(`Bebida: ${drink.option}`, yPos + 0.3, 1, 3.3);
     }
   });
   
