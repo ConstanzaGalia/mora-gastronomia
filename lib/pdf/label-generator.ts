@@ -47,10 +47,10 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
     let yPos = 6; // Bajar el encabezado (antes era 4)
     const lineSpacing = 3.5;
     
-    // Encabezado
+    // Encabezado - alineado a la IZQUIERDA
     doc.setFontSize(6);
     doc.setFont('helvetica', 'bold');
-    doc.text('MORA GASTRONOMIA', pageWidth / 2, yPos, { align: 'center', maxWidth: maxWidth });
+    doc.text('MORA GASTRONOMIA', leftMargin, yPos);
     yPos += lineSpacing;
     
     // Línea
@@ -58,12 +58,12 @@ export function generateLabelPDF(labels: LabelData[], filename: string = 'etique
     doc.line(leftMargin, yPos, pageWidth - rightMargin, yPos);
     yPos += lineSpacing;
     
-    // Nombre con ajuste automático
+    // Nombre - alineado a la IZQUIERDA
     doc.setFontSize(7);
     doc.setFont('helvetica', 'bold');
     const nameLines = doc.splitTextToSize(label.name.toUpperCase(), maxWidth);
     nameLines.forEach((line: string) => {
-      doc.text(line, pageWidth / 2, yPos, { align: 'center' });
+      doc.text(line, leftMargin, yPos);
       yPos += lineSpacing;
     });
     
