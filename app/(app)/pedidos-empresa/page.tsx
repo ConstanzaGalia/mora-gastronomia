@@ -5,7 +5,7 @@ import { FilterForm } from '@/components/filter-form'
 import { PageHeader } from '@/components/page-header'
 import { assertAccessView, canPickCompany, resolveScopedCompanyId } from '@/lib/access'
 import { businessToday, formatDay } from '@/lib/format'
-import { buildMenuGroups } from '@/lib/menu'
+import { buildMenuGroups, celiacOptionName } from '@/lib/menu'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 
@@ -60,7 +60,7 @@ export default async function PedidosEmpresaPage({
 
   const [{ data: availability }, { data: enabled }, { data: extras }] = await Promise.all([
     dayId
-      ? supabase.from('daily_availability').select('category_id, option_id, sort_order, gastronomic_categories(name, sort_order), gastronomic_options(name, active)').eq('calendar_day_id', dayId)
+      ? supabase.from('daily_availability').select('category_id, option_id, sort_order, gastronomic_categories(name, sort_order), gastronomic_options(name, active, is_celiac)').eq('calendar_day_id', dayId)
       : Promise.resolve({ data: [] }),
     supabase.from('company_gastronomic_categories').select('category_id').eq('company_id', companyId).eq('active', true),
     dayId
@@ -73,7 +73,7 @@ export default async function PedidosEmpresaPage({
   const extraByOption = new Map((extras ?? []).map((row) => [row.option_id, row.quantity]))
   const loaded = menu.flatMap((group) => group.options.filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).map((option) => ({
     category: group.name,
-    name: option.name,
+    name: celiacOptionName(option.name, option.isCeliac),
     quantity: Number(extraByOption.get(option.id) ?? 0),
   })))
   const total = loaded.reduce((sum, row) => sum + row.quantity, 0)
@@ -122,11 +122,11 @@ export default async function PedidosEmpresaPage({
                 groups={menu.map((group) => ({
                   id: group.id,
                   name: group.name,
-                  options: group.options.map((option) => ({
-                    id: option.id,
-                    name: option.name,
-                    quantity: Number(extraByOption.get(option.id) ?? 0),
-                  })),
+                    options: group.options.map((option) => ({
+                      id: option.id,
+                      name: celiacOptionName(option.name, option.isCeliac),
+                      quantity: Number(extraByOption.get(option.id) ?? 0),
+                    })),
                 }))}
               />
             </section>

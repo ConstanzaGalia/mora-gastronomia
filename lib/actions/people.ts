@@ -120,13 +120,14 @@ export async function addPerson(_prev: PeopleState, formData: FormData): Promise
     if (contactError) return { ...emptyState, found, otherCompanies, error: contactError }
   }
 
-  if (role === 'EMPLOYEE' && formData.has('sector_id')) {
-    const { data: rows } = await supabase.rpc('find_profile_by_dni', { p_dni: dni })
-    const userId = rows?.[0]?.profile_id
-    if (userId) {
-      const sectorError = await setEmployeeSector(supabase, companyId, userId, String(formData.get('sector_id') ?? ''))
-      if (sectorError) return { ...emptyState, found, otherCompanies, error: sectorError }
-    }
+  const profileId = found?.profile_id ?? (await supabase.rpc('find_profile_by_dni', { p_dni: dni })).data?.[0]?.profile_id
+  if (role === 'EMPLOYEE' && formData.has('sector_id') && profileId) {
+    const sectorError = await setEmployeeSector(supabase, companyId, profileId, String(formData.get('sector_id') ?? ''))
+    if (sectorError) return { ...emptyState, found, otherCompanies, error: sectorError }
+  }
+  if (!found && profileId && formData.get('is_celiac') === 'on') {
+    const { error: dietError } = await supabase.from('profiles').update({ is_celiac: true }).eq('id', profileId)
+    if (dietError) return { ...emptyState, found, otherCompanies, error: describeError(dietError) }
   }
 
   revalidatePath(`/empresas/${companyId}`)
@@ -134,6 +135,8 @@ export async function addPerson(_prev: PeopleState, formData: FormData): Promise
   revalidatePath('/empleados')
   revalidatePath('/reportes')
   revalidatePath('/comensales')
+  revalidatePath('/mi-menu')
+  revalidatePath('/elecciones')
   return {
     ...emptyState,
     notice: found
@@ -157,7 +160,11 @@ export async function updatePerson(_prev: { error: string; saved: boolean }, for
   if (!nombre || !apellido) return { error: 'Nombre y apellido son obligatorios.', saved: false }
 
   const supabase = await createClient()
-  const { data, error } = await supabase.from('profiles').update({ nombre, apellido }).eq('id', id).select('id')
+  const { data, error } = await supabase.from('profiles').update({
+    nombre,
+    apellido,
+    is_celiac: formData.get('is_celiac') === 'on',
+  }).eq('id', id).select('id')
   if (error) return { error: describeError(error), saved: false }
   if (!data?.length) return { error: 'No se pudo guardar el nombre.', saved: false }
   if (formData.has('sector_id')) {
@@ -167,6 +174,8 @@ export async function updatePerson(_prev: { error: string; saved: boolean }, for
   revalidatePath(`/empresas/${companyId}`)
   revalidatePath('/empleados')
   revalidatePath('/comensales')
+  revalidatePath('/mi-menu')
+  revalidatePath('/elecciones')
   return { error: '', saved: true }
 }
 

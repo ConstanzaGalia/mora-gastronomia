@@ -1093,6 +1093,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
+          is_celiac: boolean
           name: string
           sort_order: number
           updated_at: string
@@ -1103,6 +1104,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_celiac?: boolean
           name: string
           sort_order?: number
           updated_at?: string
@@ -1113,6 +1115,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_celiac?: boolean
           name?: string
           sort_order?: number
           updated_at?: string
@@ -1557,6 +1560,7 @@ export type Database = {
           dni: string
           email: string | null
           id: string
+          is_celiac: boolean
           nombre: string
           telefono: string | null
           updated_at: string
@@ -1568,6 +1572,7 @@ export type Database = {
           dni: string
           email?: string | null
           id: string
+          is_celiac?: boolean
           nombre: string
           telefono?: string | null
           updated_at?: string
@@ -1579,6 +1584,7 @@ export type Database = {
           dni?: string
           email?: string | null
           id?: string
+          is_celiac?: boolean
           nombre?: string
           telefono?: string | null
           updated_at?: string
@@ -1997,6 +2003,7 @@ export type Database = {
           meal_shift: Database["public"]["Enums"]["meal_shift"] | null
           nombre: string | null
           option_id: string | null
+          option_is_celiac: boolean | null
           option_name: string | null
           selection_id: string | null
           service_date: string | null

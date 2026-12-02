@@ -273,6 +273,7 @@ const ERRORS: Record<string, string> = {
   WEEK_NOT_PUBLISHED: 'La semana todavía no está publicada.',
   OPTION_HAS_SELECTIONS: 'Hay empleados que ya eligieron esta opción para ese día.',
   OPTION_NOT_AVAILABLE: 'La opción no está disponible para ese día.',
+  OPTION_DIET_MISMATCH: 'Esa opción no corresponde a tu menú.',
   OPTION_INACTIVE: 'La opción o la categoría está inactiva.',
   OPTION_CATEGORY_MISMATCH: 'La opción no pertenece a esa categoría.',
   CATEGORY_NOT_ENABLED: 'La categoría no está habilitada para la empresa.',

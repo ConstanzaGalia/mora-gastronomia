@@ -26,11 +26,15 @@ export type MenuCompany = {
   rows: MenuRow[]
 }
 
+export type MenuChosenItem = { category: string; option: string; sort: number }
+
 export type MenuWeekDay = {
   serviceDate: string
   companies: MenuCompany[]
   selectionId: string | null
   selectionCompanyId: string | null
+  chosenItems?: MenuChosenItem[]
+  chosenMealShift?: MealShift | null
 }
 
 export type MenuWeekGroup = {
@@ -40,7 +44,7 @@ export type MenuWeekGroup = {
 
 type DayState = 'elegida' | 'abierta' | 'cerrada' | 'sin-menu'
 
-export function MenuWeek({ weeks, today }: { weeks: MenuWeekGroup[]; today: string }) {
+export function MenuWeek({ weeks, today, isCeliac = false }: { weeks: MenuWeekGroup[]; today: string; isCeliac?: boolean }) {
   const defaultWeek = weeks.find((week) => week.start === mondayOf(today))?.start ?? weeks[0]?.start ?? ''
   const [weekStart, setWeekStart] = useState(defaultWeek)
   const [picked, setPicked] = useState<string | null>(null)
@@ -90,12 +94,12 @@ export function MenuWeek({ weeks, today }: { weeks: MenuWeekGroup[]; today: stri
           )
         })}
       </div>
-      {selected && <DayCombination key={`${selected.serviceDate}-${selectionKey(selected)}`} day={selected} />}
+      {selected && <DayCombination key={`${selected.serviceDate}-${selectionKey(selected)}`} day={selected} isCeliac={isCeliac} />}
     </div>
   )
 }
 
-function DayCombination({ day }: { day: MenuWeekDay }) {
+function DayCombination({ day, isCeliac }: { day: MenuWeekDay; isCeliac: boolean }) {
   const [state, action, pending] = useActionState(saveSelection, { error: '', saved: false })
   const [editing, setEditing] = useState(false)
   useEffect(() => {
@@ -118,13 +122,14 @@ function DayCombination({ day }: { day: MenuWeekDay }) {
   const chosen = status === 'elegida'
   const showForm = open && (!chosen || editing)
   const several = day.companies.length > 1
+  const hasVisibleChoice = groups.some((options) => options.some((option) => option.is_selected))
 
   return (
     <section className="panel menu-combo">
       <div className="panel-heading">
         <div>
           <h2>{formatLongDate(day.serviceDate)}</h2>
-          <p className="muted">{dayCopy(rows, open, chosen)}</p>
+          <p className="muted">{dayCopy(rows, open, chosen, isCeliac)}</p>
         </div>
         <span className={`status-badge ${badgeTone(status)}`}>{stateLabel(status)}</span>
       </div>
@@ -152,7 +157,7 @@ function DayCombination({ day }: { day: MenuWeekDay }) {
             : `Elegí para qué empresa es el pedido de este día: ${company?.companyName}. Solo podés pedir en una.`}
         </p>
       )}
-      {rows.length === 0 ? null : showForm ? (
+      {showForm && rows.length > 0 ? (
         <form key={company?.companyId} action={action} className="stack-form">
           <input type="hidden" name="calendar_day_id" value={rows[0].calendar_day_id} />
           <input type="hidden" name="company_id" value={company?.companyId ?? ''} />
@@ -254,18 +259,41 @@ function DayCombination({ day }: { day: MenuWeekDay }) {
             )}
           </div>
         </form>
+      ) : showForm ? (
+        <>
+          <p className="muted ledger-empty">
+            {isCeliac ? 'Hoy no hay opciones aptas para celíacos.' : 'Ese día no tiene opciones para tu empresa.'}
+          </p>
+          {chosen && (
+            <div className="menu-combo-actions">
+              <button className="outline-button" type="button" onClick={() => setEditing(false)}>Volver</button>
+            </div>
+          )}
+        </>
       ) : chosen ? (
-        <ChosenMenu
-          groups={groups}
-          mealShift={company?.mealShiftsEnabled ? company.selectedMealShift : null}
-          showShift={Boolean(company?.mealShiftsEnabled)}
-        />
+        hasVisibleChoice ? (
+          <ChosenMenu
+            groups={groups}
+            mealShift={company?.mealShiftsEnabled ? company.selectedMealShift : null}
+            showShift={Boolean(company?.mealShiftsEnabled)}
+          />
+        ) : (
+          <SavedMenu
+            items={day.chosenItems ?? []}
+            mealShift={day.chosenMealShift ?? company?.selectedMealShift ?? null}
+            showShift={Boolean(company?.mealShiftsEnabled || day.chosenMealShift)}
+          />
+        )
       ) : (
-        <p className="muted ledger-empty">No hay una elección guardada para este día.</p>
+        <p className="muted ledger-empty">
+          {isCeliac ? 'Hoy no hay opciones aptas para celíacos.' : 'Ese día no tiene opciones para tu empresa.'}
+        </p>
       )}
       {open && chosen && !editing && (
         <div className="menu-combo-actions">
-          <button className="primary-button" type="button" onClick={() => setEditing(true)}>Cambiar elección</button>
+          {rows.length > 0 && (
+            <button className="primary-button" type="button" onClick={() => setEditing(true)}>Cambiar elección</button>
+          )}
           {day.selectionId && (
             <form action={cancelSelection}>
               <input type="hidden" name="selection_id" value={day.selectionId} />
@@ -275,6 +303,37 @@ function DayCombination({ day }: { day: MenuWeekDay }) {
         </div>
       )}
     </section>
+  )
+}
+
+function SavedMenu({
+  items,
+  mealShift,
+  showShift,
+}: {
+  items: MenuChosenItem[]
+  mealShift: MealShift | null
+  showShift: boolean
+}) {
+  const ordered = [...items].sort((a, b) => a.sort - b.sort || a.category.localeCompare(b.category, 'es'))
+  return (
+    <div className="chosen-menu">
+      <p className="chosen-menu-title">Tu menú</p>
+      <div className="chosen-list">
+        {showShift && (
+          <p>
+            <span>Turno</span>
+            <strong>{mealShiftLabel(mealShift)}</strong>
+          </p>
+        )}
+        {ordered.map((item) => (
+          <p key={`${item.category}-${item.option}`}>
+            <span>{item.category}</span>
+            <strong>{item.option}</strong>
+          </p>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -311,8 +370,11 @@ function ChosenMenu({
   )
 }
 
-function dayCopy(rows: MenuRow[], open: boolean, chosen: boolean) {
-  if (rows.length === 0) return 'Ese día no tiene opciones para tu empresa.'
+function dayCopy(rows: MenuRow[], open: boolean, chosen: boolean, isCeliac: boolean) {
+  if (rows.length === 0) {
+    if (chosen) return 'Menú confirmado.'
+    return isCeliac ? 'Hoy no hay opciones aptas para celíacos.' : 'Ese día no tiene opciones para tu empresa.'
+  }
   if (chosen && !open) return 'Menú confirmado. El plazo para cambiarlo ya pasó.'
   if (chosen && open && new Date(rows[0].deadline).getTime() <= Date.now()) {
     return 'Ya confirmaste este menú. Con la extensión podés cambiarlo hasta las 9:00 de hoy.'
@@ -340,9 +402,9 @@ function defaultCompany(day: MenuWeekDay) {
 }
 
 function dayState(day: MenuWeekDay): DayState {
-  if (day.companies.length === 0) return 'sin-menu'
   const chosen = Boolean(day.selectionId) || day.companies.some((company) => company.rows.some((row) => row.is_selected))
   if (chosen) return 'elegida'
+  if (day.companies.length === 0) return 'sin-menu'
   if (!day.companies.some((company) => company.rows[0]?.window_open)) return 'cerrada'
   return 'abierta'
 }

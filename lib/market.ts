@@ -238,7 +238,7 @@ export async function loadMarketDay(serviceDate?: string, now = new Date()) {
   const { data: availability } = published && day
     ? await admin
         .from('daily_availability')
-        .select('category_id, option_id, sort_order, gastronomic_categories(name, slug, sort_order), gastronomic_options(name, active)')
+        .select('category_id, option_id, sort_order, gastronomic_categories(name, slug, sort_order), gastronomic_options(name, active, is_celiac)')
         .eq('calendar_day_id', day.id)
     : { data: [] as never[] }
 
@@ -503,7 +503,7 @@ type AvailabilityRow = {
   option_id: string
   sort_order: number
   gastronomic_categories: { name: string; slug: string; sort_order: number } | { name: string; slug: string; sort_order: number }[] | null
-  gastronomic_options: { name: string; active: boolean } | { name: string; active: boolean }[] | null
+  gastronomic_options: { name: string; active: boolean; is_celiac?: boolean } | { name: string; active: boolean; is_celiac?: boolean }[] | null
 }
 
 function marketGroups(rows: AvailabilityRow[]): MarketGroup[] {
@@ -511,7 +511,7 @@ function marketGroups(rows: AvailabilityRow[]): MarketGroup[] {
   for (const row of rows) {
     const category = asArray(row.gastronomic_categories)
     const option = asArray(row.gastronomic_options)
-    if (!category || !option?.active) continue
+    if (!category || !option?.active || option.is_celiac) continue
     const current = groups.get(row.category_id) ?? {
       id: row.category_id,
       name: category.name,

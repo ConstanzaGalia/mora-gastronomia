@@ -11,6 +11,7 @@ export type CompanyPerson = {
   profileId: string | null
   nombre: string
   apellido: string
+  isCeliac?: boolean
   dni: string
   email: string
   sectorLabel: string
@@ -34,6 +35,7 @@ function matches(person: CompanyPerson, query: string) {
     `${person.apellido}, ${person.nombre}`,
     person.dni,
     person.email,
+    person.isCeliac ? 'celiaco' : '',
     person.sectorLabel,
     ROLE_LABEL[person.role] ?? person.role,
     person.status === 'ACTIVE' ? 'vigente' : 'cerrada',
@@ -105,7 +107,12 @@ export function PeopleTable({
             <tbody>
               {visible.map((person) => (
                 <tr key={person.membershipId}>
-                  <td>{person.apellido || person.nombre ? `${person.apellido}, ${person.nombre}`.replace(/^, |, $/g, '') : '—'}</td>
+                  <td>
+                    <span className="person-name">
+                      {person.apellido || person.nombre ? `${person.apellido}, ${person.nombre}`.replace(/^, |, $/g, '') : '—'}
+                      {person.isCeliac ? <StatusBadge tone="gold">Celíaco</StatusBadge> : null}
+                    </span>
+                  </td>
                   <td>{person.dni || '—'}</td>
                   <td>{person.email || '—'}</td>
                   <td>{person.sectorLabel}</td>
@@ -125,6 +132,7 @@ export function PeopleTable({
                         profileId={person.profileId}
                         nombre={person.nombre}
                         apellido={person.apellido}
+                        isCeliac={Boolean(person.isCeliac)}
                         canEnd={person.canEnd}
                         canDelete={person.canDelete}
                         next={next}

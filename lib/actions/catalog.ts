@@ -35,7 +35,7 @@ export async function saveOption(_prev: { error: string; saved: boolean }, formD
   if (!name || !categoryId) return { error: 'Elegí la categoría y el nombre de la opción.', saved: false }
 
   const supabase = await createClient()
-  const created = await insertOption(supabase, categoryId, name, formData.get('sort_order'))
+  const created = await insertOption(supabase, categoryId, name, formData.get('sort_order'), formData.get('is_celiac') === 'on')
   if (created.error) return { error: created.error, saved: false }
   revalidatePath('/catalogo')
   return { error: '', saved: true }
@@ -60,7 +60,7 @@ export async function saveOptionForWeek(_prev: { error: string; saved: boolean }
     .maybeSingle()
   if (!category) return { error: 'No encontramos esa categoría.', saved: false }
 
-  const created = await insertOption(supabase, categoryId, name, null)
+  const created = await insertOption(supabase, categoryId, name, null, formData.get('is_celiac') === 'on')
   if (created.error) return { error: created.error, saved: false }
   revalidatePath('/catalogo')
   revalidatePath(`/calendario/${weekId}`)
@@ -73,12 +73,14 @@ async function insertOption(
   categoryId: string,
   name: string,
   sortOrderRaw: FormDataEntryValue | null,
+  isCeliac = false,
 ) {
   const sortOrder = await nextSortOrder(supabase, 'gastronomic_options', categoryId, sortOrderRaw)
   const { error } = await supabase.from('gastronomic_options').insert({
     category_id: categoryId,
     name,
     sort_order: sortOrder,
+    is_celiac: isCeliac,
   })
   return { error: error ? describeError(error) : '' }
 }
@@ -163,10 +165,16 @@ export async function updateOption(_prev: { error: string }, formData: FormData)
   if (!name) return { error: 'El nombre de la opción es obligatorio.' }
 
   const supabase = await createClient()
-  const { data, error } = await supabase.from('gastronomic_options').update({ name }).eq('id', id).select('id')
+  const { data, error } = await supabase.from('gastronomic_options').update({
+    name,
+    is_celiac: formData.get('is_celiac') === 'on',
+  }).eq('id', id).select('id')
   if (error) return { error: describeError(error) }
   if (!data?.length) return { error: 'No encontramos esa opción.' }
   revalidatePath('/catalogo')
+  revalidatePath('/calendario')
+  revalidatePath('/mi-menu')
+  revalidatePath('/elecciones')
   return { error: '' }
 }
 

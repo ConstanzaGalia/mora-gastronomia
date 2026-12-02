@@ -44,20 +44,28 @@ export function menuLegend(
   return parts.join(' ')
 }
 
+export const CELIAC_LABEL = 'Celíaco'
+
+export function celiacOptionName(name: string, isCeliac: boolean) {
+  return isCeliac ? `${name} · ${CELIAC_LABEL}` : name
+}
+
 export type MenuAvailabilityRow = {
   category_id: string
   option_id: string
   sort_order: number
   gastronomic_categories: { name: string; sort_order: number } | { name: string; sort_order: number }[] | null
-  gastronomic_options: { name: string; active: boolean } | { name: string; active: boolean }[] | null
+  gastronomic_options: { name: string; active: boolean; is_celiac?: boolean } | { name: string; active: boolean; is_celiac?: boolean }[] | null
 }
+
+export type MenuGroupOption = { id: string; name: string; sort: number; isCeliac: boolean }
 
 export type MenuGroup = {
   id: string
   name: string
   sort: number
   optional: boolean
-  options: { id: string; name: string; sort: number }[]
+  options: MenuGroupOption[]
 }
 
 function asOne<T>(value: T | T[] | null | undefined): T | null {
@@ -78,12 +86,26 @@ export function buildMenuGroups(rows: MenuAvailabilityRow[], enabledIds: Set<str
       optional: isOptionalCategory(category.name),
       options: [],
     }
-    current.options.push({ id: row.option_id, name: option.name, sort: row.sort_order })
+    current.options.push({
+      id: row.option_id,
+      name: option.name,
+      sort: row.sort_order,
+      isCeliac: Boolean(option.is_celiac),
+    })
     groups.set(row.category_id, current)
   }
   return [...groups.values()]
     .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'es'))
     .map((group) => ({ ...group, options: group.options.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'es')) }))
+}
+
+export function filterMenuByCeliac(groups: MenuGroup[], isCeliac: boolean): MenuGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      options: group.options.filter((option) => option.isCeliac === isCeliac),
+    }))
+    .filter((group) => group.options.length > 0)
 }
 
 export function missingChoiceError(requiredNames: string[], optionalNames: string[] = []) {

@@ -2,7 +2,7 @@ import { EmptyState } from '@/components/empty-state'
 import { MenuWeek, type MenuCompany, type MenuRow, type MenuWeekDay, type MenuWeekGroup } from '@/components/menu-day'
 import { PageHeader } from '@/components/page-header'
 import { addDays, businessToday, mondayOf, type MealShift } from '@/lib/format'
-import { menuLegend } from '@/lib/menu'
+import { celiacOptionName, menuLegend } from '@/lib/menu'
 import { assertRole, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 
@@ -34,23 +34,50 @@ export default async function MiMenuPage() {
     const { data } = await supabase.rpc('get_my_menu', { p_service_date: day.service_date })
     return { serviceDate: day.service_date, companies: groupByCompany(data ?? []) }
   }))
-  const { data: selections } = await supabase
-    .from('employee_selections')
-    .select('id, service_date, company_id, status')
-    .eq('employee_id', session.userId)
-    .eq('status', 'SUBMITTED')
-    .gte('service_date', start)
-    .lte('service_date', end)
+  const [{ data: selections }, { data: selectionDetails }] = await Promise.all([
+    supabase
+      .from('employee_selections')
+      .select('id, service_date, company_id, status')
+      .eq('employee_id', session.userId)
+      .eq('status', 'SUBMITTED')
+      .gte('service_date', start)
+      .lte('service_date', end),
+    supabase
+      .from('v_selection_details')
+      .select('service_date, category_name, option_name, option_is_celiac, category_sort_order, meal_shift')
+      .eq('employee_id', session.userId)
+      .eq('status', 'SUBMITTED')
+      .gte('service_date', start)
+      .lte('service_date', end),
+  ])
 
   const selectionByDate = new Map((selections ?? []).map((row) => [row.service_date, row]))
+  const chosenByDate = new Map<string, { items: { category: string; option: string; sort: number }[]; mealShift: MealShift | null }>()
+  for (const row of selectionDetails ?? []) {
+    if (!row.service_date) continue
+    const current = chosenByDate.get(row.service_date) ?? {
+      items: [],
+      mealShift: row.meal_shift === 'MORNING' || row.meal_shift === 'AFTERNOON' ? row.meal_shift : null,
+    }
+    if (row.category_name && row.option_name) {
+      current.items.push({
+        category: row.category_name,
+        option: celiacOptionName(row.option_name, Boolean(row.option_is_celiac)),
+        sort: row.category_sort_order ?? 0,
+      })
+    }
+    chosenByDate.set(row.service_date, current)
+  }
   const weeks = groupWeeks(menus.map((menu) => ({
     serviceDate: menu.serviceDate,
     companies: menu.companies,
     selectionId: selectionByDate.get(menu.serviceDate)?.id ?? null,
     selectionCompanyId: selectionByDate.get(menu.serviceDate)?.company_id ?? null,
+    chosenItems: chosenByDate.get(menu.serviceDate)?.items ?? [],
+    chosenMealShift: chosenByDate.get(menu.serviceDate)?.mealShift ?? null,
   })))
 
-  const [{ data: enabled }, { data: extensions }] = await Promise.all([
+  const [{ data: enabled }, { data: extensions }, { data: profile }] = await Promise.all([
     companyIds.length
       ? supabase
           .from('company_gastronomic_categories')
@@ -65,13 +92,16 @@ export default async function MiMenuPage() {
           .in('company_id', companyIds)
           .limit(1)
       : Promise.resolve({ data: [] }),
+    supabase.from('profiles').select('is_celiac').eq('id', session.userId).maybeSingle(),
   ])
   const enabledIds = [...new Set((enabled ?? []).map((row) => row.category_id))]
   const { data: categoryRows } = enabledIds.length
     ? await supabase.from('gastronomic_categories').select('name, sort_order').in('id', enabledIds)
     : { data: [] }
   const categories = (categoryRows ?? []).map((category) => ({ name: category.name, sortOrder: category.sort_order }))
+  const isCeliac = Boolean(profile?.is_celiac)
   const description = [
+    isCeliac ? 'Menú para celíacos.' : null,
     weeks.length ? 'Los días en verde ya están confirmados.' : null,
     menuLegend(categories, { hasExtension: (extensions ?? []).length > 0 }),
   ].filter(Boolean).join(' ')
@@ -86,7 +116,7 @@ export default async function MiMenuPage() {
       {weeks.length === 0 ? (
         <EmptyState title="No hay un menú publicado" description="Cuando Mora publique la semana, vas a poder elegir acá." />
       ) : (
-        <MenuWeek weeks={weeks} today={today} />
+        <MenuWeek weeks={weeks} today={today} isCeliac={isCeliac} />
       )}
     </>
   )

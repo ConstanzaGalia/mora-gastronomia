@@ -63,6 +63,12 @@ export function PeopleForm({
           </label>
         ) : <input type="hidden" name="role" value="EMPLOYEE" />}
         <SectorSelect sectors={sectors} />
+        {!state.found && (
+          <label className="check-line">
+            <input type="checkbox" name="is_celiac" />
+            Celíaco · menú especial
+          </label>
+        )}
         {others.length > 0 && (
           <fieldset className="people-other-companies">
             <legend>Ya pide en {otherLabel}</legend>
