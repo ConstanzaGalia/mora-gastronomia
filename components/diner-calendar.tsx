@@ -11,6 +11,7 @@ export function DinerCalendar({
   personas,
   turno,
   sector,
+  ordenar,
   path = '/comensales',
 }: {
   date: string
@@ -18,6 +19,7 @@ export function DinerCalendar({
   personas?: string
   turno?: string
   sector?: string
+  ordenar?: string
   path?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -66,7 +68,7 @@ export function DinerCalendar({
             {days.map((day, index) => day ? (
               <Link
                 key={day}
-                href={href(day, empresa, personas, turno, sector, path)}
+                href={href(day, empresa, personas, turno, sector, path, ordenar)}
                 className={day === date ? 'is-selected' : ''}
                 onClick={() => setOpen(false)}
                 aria-current={day === date ? 'date' : undefined}
@@ -93,12 +95,13 @@ function capitalize(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-function href(date: string, empresa: string | undefined, personas: string | undefined, turno: string | undefined, sector: string | undefined, path: string) {
+function href(date: string, empresa: string | undefined, personas: string | undefined, turno: string | undefined, sector: string | undefined, path: string, ordenar?: string) {
   const params = new URLSearchParams({ fecha: date })
   if (empresa) params.set('empresa', empresa)
   if (personas) params.set('personas', personas)
   if (turno) params.set('turno', turno)
   if (sector) params.set('sector', sector)
+  if (ordenar) params.set('ordenar', ordenar)
   return `${path}?${params.toString()}`
 }
 

@@ -7,7 +7,18 @@ import { FilterForm } from '@/components/filter-form'
 import { PageHeader } from '@/components/page-header'
 import { PrintLabelsBatchButton } from '@/components/print-labels-batch-button'
 import { assertAccessView, canPickCompany, hasAccessView, resolveScopedCompanyId } from '@/lib/access'
-import { dinerPeopleFilter, loadDiners } from '@/lib/diners'
+import {
+  dinerPeopleFilter,
+  dinerSortDescription,
+  dinerSortGroupsTable,
+  dinerSortValue,
+  dinersInPrintOrder,
+  loadDiners,
+  parseDinerSortKey,
+  sortDiners,
+  type DinerCategory,
+  type DinerSortKey,
+} from '@/lib/diners'
 import { businessToday } from '@/lib/format'
 import { loadExtras } from '@/lib/kitchen'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
@@ -16,9 +27,9 @@ import { createClient } from '@/lib/supabase/server'
 export default async function ComensalesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ fecha?: string; empresa?: string; personas?: string; turno?: string; sector?: string; error?: string }>
+  searchParams: Promise<{ fecha?: string; empresa?: string; personas?: string; turno?: string; sector?: string; ordenar?: string; error?: string }>
 }) {
-  const { fecha, empresa, personas: personasParam, turno, sector, error } = await searchParams
+  const { fecha, empresa, personas: personasParam, turno, sector, ordenar, error } = await searchParams
   const session = await requireSession()
   assertRole(session, ['COMPANY_ADMIN', 'ORG_ADMIN', 'SPACE_ADMIN', 'SCOPED'])
   assertAccessView(session, 'comensales')
@@ -74,9 +85,23 @@ export default async function ComensalesPage({
   const report = await loadDiners(supabase, companyId, date, personas, mealShiftFilter, sectorFilter)
   const extras = await loadExtras(supabase, session.spaceId, date, companyId)
   const extraTotal = extras.reduce((sum, row) => sum + row.quantity, 0)
+  const hasSectors = Boolean(sectors && sectors.length > 0)
+  const sortKey = parseDinerSortKey(ordenar, {
+    hasSectors,
+    mealShiftsEnabled: report.mealShiftsEnabled,
+    categoryIds: report.categories.map((category) => category.id),
+  })
+  const sortValue = dinerSortValue(sortKey)
+  const groupedTable = dinerSortGroupsTable(sortKey)
+  const tableDiners = groupedTable ? report.diners : sortDiners(report.diners, sortKey)
+  const labelDiners = dinersInPrintOrder(report, sortKey).filter(
+    (diner) => Object.keys(diner.choices).length > 0 || diner.selectionId,
+  )
+  const sortLabel = dinerSortDescription(sortKey, report.categories)
   const printQuery = new URLSearchParams({ fecha: date, empresa: companyId, personas })
   if (turno) printQuery.set('turno', turno)
   if (sector && sector !== 'todos') printQuery.set('sector', sector)
+  if (sortValue !== 'apellido') printQuery.set('ordenar', sortValue)
   const printHref = `/comensales/imprimir?${printQuery.toString()}`
 
   return (
@@ -85,32 +110,29 @@ export default async function ComensalesPage({
         eyebrow="COMENSALES"
         title={companyName}
         description={[
-          report.groups
-            ? 'Agrupado por sector. Dentro de cada sector, por apellido.'
-            : 'Ordenado por apellido y nombre.',
+          tableOrderDescription(groupedTable, Boolean(report.groups), sortKey, report.categories),
           report.mealShiftsEnabled ? 'Incluye turno de comida (mañana o tarde).' : null,
           'Cada columna es una categoría contratada.',
+          sortLabel,
         ].filter(Boolean).join(' ')}
         action={
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <Link className="outline-button" href={printHref}>Exportar PDF</Link>
             <PrintLabelsBatchButton
-              labels={report.diners
-                .filter(d => Object.keys(d.choices).length > 0 || d.selectionId)
-                .map(d => ({
-                  nombre: d.nombre,
-                  apellido: d.apellido,
-                  sector: report.groups?.find(g => g.diners.some(gd => gd.id === d.id))?.name,
-                  empresa: companyName,
-                  fecha: date,
-                  turno: d.mealShift,
-                  selections: report.categories
-                    .filter(cat => Object.prototype.hasOwnProperty.call(d.choices, cat.id))
-                    .map(cat => ({
-                      category: cat.name,
-                      option: d.choices[cat.id]
-                    }))
-                }))}
+              labels={labelDiners.map((d) => ({
+                nombre: d.nombre,
+                apellido: d.apellido,
+                sector: report.groups?.find((g) => g.diners.some((gd) => gd.id === d.id))?.name,
+                empresa: companyName,
+                fecha: date,
+                turno: d.mealShift,
+                selections: report.categories
+                  .filter((cat) => Object.prototype.hasOwnProperty.call(d.choices, cat.id))
+                  .map((cat) => ({
+                    category: cat.name,
+                    option: d.choices[cat.id],
+                  })),
+              }))}
               companyName={companyName}
               date={date}
             />
@@ -157,6 +179,19 @@ export default async function ComensalesPage({
             </select>
           </label>
         )}
+        {(hasSectors || report.mealShiftsEnabled || report.categories.length > 0) && (
+          <label className="field">
+            Ordenar etiquetas
+            <select name="ordenar" key={sortValue} defaultValue={sortValue}>
+              <option value="apellido">Apellido y nombre</option>
+              {hasSectors && <option value="sector">Sector</option>}
+              {report.mealShiftsEnabled && <option value="turno">Turno</option>}
+              {report.categories.map((category) => (
+                <option key={category.id} value={`cat:${category.id}`}>{category.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </FilterForm>
       {error && <p className="error-banner">{error}</p>}
       <DinerCalendar 
@@ -165,6 +200,7 @@ export default async function ComensalesPage({
         personas={personas}
         turno={turno}
         sector={sector && sector !== 'todos' ? sector : undefined}
+        ordenar={sortValue !== 'apellido' ? sortValue : undefined}
       />
       <section className="panel">
         <div className="panel-heading">
@@ -183,8 +219,9 @@ export default async function ComensalesPage({
         ) : (
           <DinerTable
             categories={report.categories}
-            diners={report.diners}
+            diners={tableDiners}
             groups={report.groups}
+            grouped={groupedTable}
             searchable
             showMealShift={report.mealShiftsEnabled}
             cancelBack={isCompanyAdmin || isScoped ? undefined : `/comensales?${printQuery.toString()}`}
@@ -233,4 +270,23 @@ export default async function ComensalesPage({
 
 function validDate(value: string | undefined) {
   return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null
+}
+
+function tableOrderDescription(
+  groupedTable: boolean,
+  hasGroups: boolean,
+  sortKey: DinerSortKey,
+  categories: DinerCategory[],
+) {
+  if (groupedTable) {
+    return hasGroups
+      ? 'Agrupado por sector. Dentro de cada sector, por apellido.'
+      : 'Ordenado por apellido y nombre.'
+  }
+  if (sortKey.type === 'turno') return 'Ordenado por turno, después por apellido.'
+  if (sortKey.type === 'category') {
+    const name = categories.find((category) => category.id === sortKey.categoryId)?.name
+    return name ? `Ordenado por ${name}, después por apellido.` : 'Ordenado por la categoría elegida, después por apellido.'
+  }
+  return 'Ordenado por apellido y nombre.'
 }

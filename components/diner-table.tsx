@@ -27,6 +27,7 @@ export function DinerTable({
   categories,
   diners,
   groups,
+  grouped = true,
   searchable = false,
   cancelBack,
   showMealShift = false,
@@ -38,6 +39,7 @@ export function DinerTable({
   categories: DinerCategory[]
   diners: Diner[]
   groups?: DinerGroup[] | null
+  grouped?: boolean
   searchable?: boolean
   cancelBack?: string
   showMealShift?: boolean
@@ -70,7 +72,7 @@ export function DinerTable({
   const searching = query.trim().length > 0
   const columns = categories.length + 1 + (showMealShift ? 1 : 0) + (cancelBack ? 1 : 0) + (showPrintButton ? 1 : 0)
   const listed = searchable ? visibleDiners : diners
-  const listedGroups = searchable && groups ? visibleGroups : groups
+  const listedGroups = grouped ? (searchable && groups ? visibleGroups : groups) : null
 
   return (
     <div className="diner-table">
