@@ -24,6 +24,12 @@ export type DinerGroup = {
 
 export type DinerPeopleFilter = 'pidieron' | 'todas'
 
+export type DinerSortKey =
+  | { type: 'apellido' }
+  | { type: 'sector' }
+  | { type: 'turno' }
+  | { type: 'category'; categoryId: string }
+
 export type DinerReport = {
   categories: DinerCategory[]
   diners: Diner[]
@@ -45,6 +51,88 @@ export function compareDiners(a: { apellido: string; nombre: string }, b: { apel
 
 export function dinerPeopleFilter(value: string | undefined): DinerPeopleFilter {
   return value === 'todas' ? 'todas' : 'pidieron'
+}
+
+export function parseDinerSortKey(
+  value: string | undefined,
+  options: {
+    hasSectors: boolean
+    mealShiftsEnabled: boolean
+    categoryIds: readonly string[]
+  },
+): DinerSortKey {
+  if (value === 'sector' && options.hasSectors) return { type: 'sector' }
+  if (value === 'turno' && options.mealShiftsEnabled) return { type: 'turno' }
+  if (value?.startsWith('cat:')) {
+    const categoryId = value.slice(4)
+    if (categoryId && options.categoryIds.includes(categoryId)) {
+      return { type: 'category', categoryId }
+    }
+  }
+  return { type: 'apellido' }
+}
+
+export function dinerSortValue(key: DinerSortKey): string {
+  return key.type === 'category' ? `cat:${key.categoryId}` : key.type
+}
+
+export function dinerSortGroupsTable(key: DinerSortKey): boolean {
+  return key.type === 'apellido' || key.type === 'sector'
+}
+
+function mealShiftRank(shift: MealShift | null): number {
+  if (shift === 'MORNING') return 0
+  if (shift === 'AFTERNOON') return 1
+  return 2
+}
+
+function compareChoice(a: string, b: string): number {
+  const aEmpty = a.length === 0
+  const bEmpty = b.length === 0
+  if (aEmpty !== bEmpty) return aEmpty ? 1 : -1
+  return a.localeCompare(b, 'es')
+}
+
+export function sortDiners(diners: Diner[], key: DinerSortKey, sectorOrder?: ReadonlyMap<string, number>): Diner[] {
+  const list = [...diners]
+  if (key.type === 'turno') {
+    return list.sort((a, b) => {
+      const rank = mealShiftRank(a.mealShift) - mealShiftRank(b.mealShift)
+      return rank !== 0 ? rank : compareDiners(a, b)
+    })
+  }
+  if (key.type === 'category') {
+    const categoryId = key.categoryId
+    return list.sort((a, b) => {
+      const choice = compareChoice(a.choices[categoryId] ?? '', b.choices[categoryId] ?? '')
+      return choice !== 0 ? choice : compareDiners(a, b)
+    })
+  }
+  if (key.type === 'sector') {
+    const fallback = (sectorOrder?.size ?? 0) + 1
+    return list.sort((a, b) => {
+      const aRank = a.sectorId && sectorOrder?.has(a.sectorId) ? sectorOrder.get(a.sectorId)! : fallback
+      const bRank = b.sectorId && sectorOrder?.has(b.sectorId) ? sectorOrder.get(b.sectorId)! : fallback
+      if (aRank !== bRank) return aRank - bRank
+      return compareDiners(a, b)
+    })
+  }
+  return list.sort(compareDiners)
+}
+
+export function dinersInPrintOrder(report: DinerReport, key: DinerSortKey): Diner[] {
+  if (key.type === 'sector' && report.groups && report.groups.length > 0) {
+    return report.groups.flatMap((group) => group.diners)
+  }
+  return sortDiners(report.diners, key)
+}
+
+export function dinerSortDescription(key: DinerSortKey, categories: DinerCategory[]): string | null {
+  if (key.type === 'apellido') return null
+  if (key.type === 'sector') return 'Las etiquetas se descargan por sector.'
+  if (key.type === 'turno') return 'Las etiquetas se descargan por turno.'
+  const name = categories.find((category) => category.id === key.categoryId)?.name
+  return name ? `Las etiquetas se descargan por ${name}.` : 'Las etiquetas se descargan en el orden elegido.'
 }
 
 export async function loadDiners(
