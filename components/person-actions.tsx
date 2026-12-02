@@ -13,6 +13,7 @@ export function PersonActions({
   profileId,
   nombre,
   apellido,
+  isCeliac = false,
   canEnd,
   canDelete = true,
   next,
@@ -25,6 +26,7 @@ export function PersonActions({
   profileId: string
   nombre: string
   apellido: string
+  isCeliac?: boolean
   canEnd: boolean
   canDelete?: boolean
   next: string
@@ -39,6 +41,7 @@ export function PersonActions({
         companyId={companyId}
         nombre={nombre}
         apellido={apellido}
+        isCeliac={isCeliac}
         sectors={showSector ? sectors : []}
         sectorId={showSector ? sectorId : null}
       />
@@ -66,6 +69,7 @@ function EditPersonButton({
   companyId,
   nombre,
   apellido,
+  isCeliac,
   sectors,
   sectorId,
 }: {
@@ -73,6 +77,7 @@ function EditPersonButton({
   companyId: string
   nombre: string
   apellido: string
+  isCeliac: boolean
   sectors: CompanySector[]
   sectorId: string | null
 }) {
@@ -104,6 +109,10 @@ function EditPersonButton({
           <input type="hidden" name="company_id" value={companyId} />
           <label className="field">Nombre<input name="nombre" defaultValue={nombre} required /></label>
           <label className="field">Apellido<input name="apellido" defaultValue={apellido} required /></label>
+          <label className="check-line">
+            <input type="checkbox" name="is_celiac" defaultChecked={isCeliac} />
+            Celíaco · menú especial
+          </label>
           <SectorSelect sectors={sectors} value={sectorId} />
           {state.error && <p className="error-banner">{state.error}</p>}
           <button className="primary-button" type="submit" disabled={pending}>{pending ? 'Guardando…' : 'Guardar'}</button>

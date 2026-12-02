@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/page-header'
 import { StatusBadge } from '@/components/status-badge'
 import { deleteWeek } from '@/lib/actions/calendar'
 import { formatDay } from '@/lib/format'
+import { celiacOptionName } from '@/lib/menu'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 
@@ -18,7 +19,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
   const supabase = await createClient()
   const { data: weeks } = await supabase
     .from('calendar_weeks')
-    .select('id, week_start, week_end, status, calendar_days(id, service_date, is_service_day, daily_availability(sort_order, gastronomic_options(name), gastronomic_categories(name, sort_order)))')
+    .select('id, week_start, week_end, status, calendar_days(id, service_date, is_service_day, daily_availability(sort_order, gastronomic_options(name, is_celiac), gastronomic_categories(name, sort_order)))')
     .eq('business_space_id', session.spaceId)
     .order('week_start', { ascending: false })
 
@@ -97,7 +98,7 @@ function asOne<T>(value: T | T[] | null | undefined): T | null {
 
 function optionGroups(rows: {
   sort_order: number
-  gastronomic_options: { name: string } | { name: string }[] | null
+  gastronomic_options: { name: string; is_celiac?: boolean } | { name: string; is_celiac?: boolean }[] | null
   gastronomic_categories: { name: string; sort_order: number } | { name: string; sort_order: number }[] | null
 }[]) {
   const groups = new Map<string, { sort: number; names: string[] }>()
@@ -107,7 +108,7 @@ function optionGroups(rows: {
     if (!option?.name) continue
     const label = category?.name || 'Menú'
     const current = groups.get(label) ?? { sort: category?.sort_order ?? 0, names: [] }
-    current.names.push(option.name)
+    current.names.push(celiacOptionName(option.name, Boolean(option.is_celiac)))
     groups.set(label, current)
   }
   return [...groups.entries()]

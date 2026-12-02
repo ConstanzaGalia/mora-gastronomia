@@ -5,7 +5,7 @@ import { FilterForm } from '@/components/filter-form'
 import { PageHeader } from '@/components/page-header'
 import { saveEmployeeChoice } from '@/lib/actions/choices'
 import { businessToday, companyAdminCanCancelMenu, formatDay, mealShiftLabel, type MealShift } from '@/lib/format'
-import { buildMenuGroups } from '@/lib/menu'
+import { buildMenuGroups, celiacOptionName, filterMenuByCeliac } from '@/lib/menu'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 
@@ -20,7 +20,7 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
   if (session.primary.role !== 'COMPANY_ADMIN' || !session.companyId) {
     let query = supabase
       .from('v_selection_details')
-      .select('selection_id, dni, nombre, apellido, company_name, category_name, option_name, status, category_sort_order, meal_shift')
+      .select('selection_id, dni, nombre, apellido, company_name, category_name, option_name, option_is_celiac, status, category_sort_order, meal_shift')
       .eq('service_date', date)
       .order('apellido')
     query = query.eq('business_space_id', session.spaceId)
@@ -42,7 +42,7 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
   const [{ data: members }, { data: companyRow }] = await Promise.all([
     supabase
       .from('memberships')
-      .select('id, user_id, role, started_at, ended_at, status, profiles!memberships_user_id_fkey(nombre, apellido, dni)')
+      .select('id, user_id, role, started_at, ended_at, status, profiles!memberships_user_id_fkey(nombre, apellido, dni, is_celiac)')
       .eq('company_id', companyId)
       .in('role', ['EMPLOYEE', 'COMPANY_ADMIN'])
       .eq('status', 'ACTIVE')
@@ -63,12 +63,12 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
   const [{ data: details }, { data: availability }, { data: enabled }, { data: extras }, { data: windowOpen }] = await Promise.all([
     supabase
       .from('v_selection_details')
-      .select('selection_id, employee_id, category_name, option_name, status, category_sort_order, meal_shift')
+      .select('selection_id, employee_id, category_name, option_name, option_is_celiac, status, category_sort_order, meal_shift')
       .eq('service_date', date)
       .eq('company_id', companyId)
       .eq('status', 'SUBMITTED'),
     dayId
-      ? supabase.from('daily_availability').select('category_id, option_id, sort_order, gastronomic_categories(name, sort_order), gastronomic_options(name, active)').eq('calendar_day_id', dayId)
+      ? supabase.from('daily_availability').select('category_id, option_id, sort_order, gastronomic_categories(name, sort_order), gastronomic_options(name, active, is_celiac)').eq('calendar_day_id', dayId)
       : Promise.resolve({ data: [] }),
     supabase.from('company_gastronomic_categories').select('category_id').eq('company_id', companyId).eq('active', true),
     dayId
@@ -81,6 +81,9 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
 
   const enabledIds = new Set((enabled ?? []).map((row) => row.category_id))
   const menu = buildMenuGroups(availability ?? [], enabledIds)
+  const extrasMenu = menu
+  const regularMenu = filterMenuByCeliac(menu, false)
+  const celiacMenu = filterMenuByCeliac(menu, true)
   const chosenByEmployee = new Map<string, string[]>()
   const selectionByEmployee = new Map<string, string>()
   const shiftByEmployee = new Map<string, MealShift | null>()
@@ -94,7 +97,9 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
       )
     }
     const items = chosenByEmployee.get(row.employee_id) ?? []
-    if (row.category_name && row.option_name) items.push(`${row.category_name}: ${row.option_name}`)
+    if (row.category_name && row.option_name) {
+      items.push(`${row.category_name}: ${celiacOptionName(row.option_name, Boolean(row.option_is_celiac))}`)
+    }
     chosenByEmployee.set(row.employee_id, items)
   }
   const extraByOption = new Map((extras ?? []).map((row) => [row.option_id, row.quantity]))
@@ -113,6 +118,8 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
         userId: member.user_id,
         name: `${profile?.apellido ?? ''}, ${profile?.nombre ?? ''}`.replace(/^, /, ''),
         dni: profile?.dni ?? '',
+        isCeliac: Boolean(profile?.is_celiac),
+        menu: Boolean(profile?.is_celiac) ? celiacMenu : regularMenu,
         items: chosenByEmployee.get(member.user_id) ?? [],
         selectionId: selectionByEmployee.get(member.user_id) ?? null,
         mealShift: shiftByEmployee.get(member.user_id) ?? null,
@@ -149,7 +156,10 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
                 {people.map((person) => (
                   <article className="choice-person" key={person.membershipId}>
                     <div>
-                      <strong>{person.name || 'Sin nombre'}</strong>
+                      <strong className="person-name">
+                        {person.name || 'Sin nombre'}
+                        {person.isCeliac ? <span className="status-badge gold">Celíaco</span> : null}
+                      </strong>
                       <span>{person.dni}</span>
                     </div>
                     {person.items.length > 0 ? (
@@ -163,6 +173,11 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
                         )}
                       </div>
                     ) : open ? (
+                      person.menu.length === 0 ? (
+                        <p className="muted">
+                          {person.isCeliac ? 'Hoy no hay opciones aptas para celíacos.' : 'No hay menú para esta persona.'}
+                        </p>
+                      ) : (
                       <form action={saveEmployeeChoice} className="choice-form">
                         <input type="hidden" name="fecha" value={date} />
                         <input type="hidden" name="membership_id" value={person.membershipId} />
@@ -177,16 +192,16 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
                             </select>
                           </label>
                         )}
-                        {menu.filter((group) => !group.optional).map((group) => (
+                        {person.menu.filter((group) => !group.optional).map((group) => (
                           <span key={group.id}>
                             <input type="hidden" name="required_category" value={group.id} />
                             <input type="hidden" name="required_name" value={group.name} />
                           </span>
                         ))}
-                        {menu.filter((group) => group.optional).map((group) => (
+                        {person.menu.filter((group) => group.optional).map((group) => (
                           <input key={group.id} type="hidden" name="optional_name" value={group.name} />
                         ))}
-                        {menu.map((group) => (
+                        {person.menu.map((group) => (
                           <label className="field" key={group.id}>
                             {group.name}{group.optional ? ' · opcional' : ''}
                             <select name="item" defaultValue="" required={!group.optional}>
@@ -199,13 +214,14 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
                         ))}
                         <button className="outline-button" type="submit">Elegir</button>
                       </form>
+                      )
                     ) : <p className="muted">No eligió.</p>}
                   </article>
                 ))}
               </div>
             )}
           </section>
-          {menu.length > 0 && (
+          {extrasMenu.length > 0 && (
             <section className="panel">
               <div className="panel-heading">
                 <div>
@@ -217,23 +233,23 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
                 <ExtrasForm
                   date={date}
                   dayId={dayId}
-                  groups={menu.map((group) => ({
+                  groups={extrasMenu.map((group) => ({
                     id: group.id,
                     name: group.name,
                     options: group.options.map((option) => ({
                       id: option.id,
-                      name: option.name,
+                      name: celiacOptionName(option.name, option.isCeliac),
                       quantity: Number(extraByOption.get(option.id) ?? 0),
                     })),
                   }))}
                 />
               ) : (
                 <div className="report-bars">
-                  {menu.flatMap((group) => group.options).filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).length === 0
+                  {extrasMenu.flatMap((group) => group.options).filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).length === 0
                     ? <p className="muted">No hay extras cargados.</p>
-                    : menu.flatMap((group) => group.options.filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).map((option) => (
+                    : extrasMenu.flatMap((group) => group.options.filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).map((option) => (
                       <div className="report-row" key={option.id}>
-                        <span>{group.name} · {option.name}</span>
+                        <span>{group.name} · {celiacOptionName(option.name, option.isCeliac)}</span>
                         <strong>{extraByOption.get(option.id)}</strong>
                       </div>
                     )))}
@@ -288,6 +304,7 @@ function groupSelections(data: {
   company_name: string | null
   category_name: string | null
   option_name: string | null
+  option_is_celiac?: boolean | null
   status: string | null
   category_sort_order: number | null
   meal_shift: MealShift | null
@@ -305,7 +322,7 @@ function groupSelections(data: {
       mealShift: row.meal_shift === 'MORNING' || row.meal_shift === 'AFTERNOON' ? row.meal_shift : null,
     }
     if (row.category_name && row.option_name) {
-      current.items.push(`${row.category_name}: ${row.option_name}`)
+      current.items.push(`${row.category_name}: ${celiacOptionName(row.option_name, Boolean(row.option_is_celiac))}`)
       current.sort.push(row.category_sort_order ?? 0)
     }
     grouped.set(key, current)

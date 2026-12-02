@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
+import { celiacOptionName } from '@/lib/menu'
 
 export async function loadExtras(supabase: SupabaseClient<Database>, spaceId: string, date: string, companyId?: string | null) {
   const { data: day } = await supabase.from('calendar_days').select('id').eq('business_space_id', spaceId).eq('service_date', date).maybeSingle()
@@ -10,11 +11,11 @@ export async function loadExtras(supabase: SupabaseClient<Database>, spaceId: st
   if (!rows?.length) return []
   const [{ data: categories }, { data: options }, { data: companies }] = await Promise.all([
     supabase.from('gastronomic_categories').select('id, name, sort_order').in('id', [...new Set(rows.map((row) => row.category_id))]),
-    supabase.from('gastronomic_options').select('id, name').in('id', [...new Set(rows.map((row) => row.option_id))]),
+    supabase.from('gastronomic_options').select('id, name, is_celiac').in('id', [...new Set(rows.map((row) => row.option_id))]),
     supabase.from('companies').select('id, nombre_comercial').in('id', [...new Set(rows.map((row) => row.company_id))]),
   ])
   const category = new Map((categories ?? []).map((row) => [row.id, row]))
-  const option = new Map((options ?? []).map((row) => [row.id, row.name]))
+  const option = new Map((options ?? []).map((row) => [row.id, celiacOptionName(row.name, row.is_celiac)]))
   const company = new Map((companies ?? []).map((row) => [row.id, row.nombre_comercial]))
   return rows.flatMap((row) => {
     const found = category.get(row.category_id)

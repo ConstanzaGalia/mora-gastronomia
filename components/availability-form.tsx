@@ -17,7 +17,7 @@ type Category = {
   id: string
   name: string
   slug: string
-  options: { id: string; name: string }[]
+  options: { id: string; name: string; isCeliac?: boolean }[]
 }
 
 export function AvailabilityForm({
@@ -54,7 +54,7 @@ export function AvailabilityForm({
     const options = category.options
     if (!term) return [{ ...category, options }]
     const categoryMatch = matchesQuery(category.name, term) || matchesQuery(category.slug, term)
-    const matched = categoryMatch ? options : options.filter((option) => matchesQuery(option.name, term))
+    const matched = categoryMatch ? options : options.filter((option) => matchesQuery(option.name, term) || (option.isCeliac && matchesQuery('celiaco', term)))
     if (!categoryMatch && matched.length === 0) return []
     return [{ ...category, options: matched }]
   })
@@ -159,7 +159,10 @@ export function AvailabilityForm({
                       <tr key={option.id}>
                         <th className="option-col">
                           <div className="option-label">
-                            <span>{option.name}</span>
+                            <span className="option-name">
+                              {option.name}
+                              {option.isCeliac ? <span className="status-badge gold">Celíaco</span> : null}
+                            </span>
                             {allowAllDays && (
                               <AllDaysToggle
                                 optionName={option.name}
@@ -265,6 +268,10 @@ function AddOptionRow({
             aria-label={`Nombre de la nueva opción en ${categoryName}`}
             disabled={pending}
           />
+          <label className="check-line">
+            <input type="checkbox" name="is_celiac" disabled={pending} />
+            Celíacos
+          </label>
           <button className="outline-button" type="submit" disabled={pending}>
             {pending ? '…' : 'Agregar'}
           </button>

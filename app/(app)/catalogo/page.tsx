@@ -12,7 +12,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
   const supabase = await createClient()
   const { data: categories } = await supabase
     .from('gastronomic_categories')
-    .select('id, name, active, sort_order, gastronomic_options(id, name, active, sort_order)')
+    .select('id, name, active, sort_order, gastronomic_options(id, name, active, sort_order, is_celiac)')
     .eq('business_space_id', session.spaceId)
     .order('sort_order')
 

@@ -34,7 +34,7 @@ export default async function WeekPage({
   const [{ data: categories }, { data: companies }, { data: extensions }] = await Promise.all([
     supabase
       .from('gastronomic_categories')
-      .select('id, name, slug, sort_order, gastronomic_options(id, name, active, sort_order)')
+      .select('id, name, slug, sort_order, gastronomic_options(id, name, active, sort_order, is_celiac)')
       .eq('business_space_id', session.spaceId)
       .eq('active', true)
       .order('sort_order'),
@@ -49,7 +49,11 @@ export default async function WeekPage({
     id: category.id,
     name: category.name,
     slug: category.slug,
-    options: category.gastronomic_options.filter((option) => option.active).sort((a, b) => a.sort_order - b.sort_order),
+    options: category.gastronomic_options.filter((option) => option.active).sort((a, b) => a.sort_order - b.sort_order).map((option) => ({
+      id: option.id,
+      name: option.name,
+      isCeliac: option.is_celiac,
+    })),
   }))
 
   return (
