@@ -5,6 +5,7 @@ import { formatMonth } from '@/lib/format'
 import {
   buildTrayMonthCells,
   formatTrayDayLabel,
+  formatTrayDaysSummary,
   type MonthlyTrayDay,
 } from '@/lib/monthly-trays'
 
@@ -22,7 +23,7 @@ export function TrayDaysPopup({
   showShifts?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const label = days.length === 1 ? '1 día' : `${days.length} días`
+  const label = formatTrayDaysSummary(days)
 
   return (
     <>
@@ -95,17 +96,22 @@ function TrayMonthCalendar({
                 ? ' is-afternoon'
                 : ' is-ordered'
           const label = cell.ordered
-            ? formatTrayDayLabel({ serviceDate: cell.key, mealShift: cell.mealShift }, showShifts)
+            ? formatTrayDayLabel({ serviceDate: cell.key, mealShift: cell.mealShift, quantity: cell.quantity }, showShifts)
             : String(cell.day)
           return (
             <span
               key={cell.key}
               role="listitem"
-              className={`tray-cal-cell is-day${shiftClass}`}
+              className={`tray-cal-cell is-day${shiftClass}${cell.quantity > 1 ? ' is-multi' : ''}`}
               title={label}
               aria-label={label}
             >
-              {cell.day}
+              {cell.quantity > 1 ? (
+                <>
+                  <span>{cell.day}</span>
+                  <span className="tray-cal-qty">×{cell.quantity}</span>
+                </>
+              ) : cell.day}
             </span>
           )
         })}

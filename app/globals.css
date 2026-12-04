@@ -696,6 +696,7 @@ tr.year-total td { font-weight:700; color:#29362e; border-top:2px solid var(--li
 @media (max-width:650px) { .market-day-control .panel-heading { flex-direction:column; gap:12px; } .market-day-control .row-actions, .market-day-control .row-actions form, .market-day-control .row-actions button { width:100%; } }
 
 .viandas-table td { vertical-align:middle; }
+.viandas-table tr.viandas-extras td { background:var(--gold-soft); color:#5c4b2e; font-weight:700; }
 .tray-days-trigger { white-space:nowrap; }
 .tray-cal-dialog { width:min(360px, calc(100vw - 32px)); }
 .tray-cal-dialog .tray-cal-legend { margin:0 0 14px; }
@@ -713,6 +714,9 @@ tr.year-total td { font-weight:700; color:#29362e; border-top:2px solid var(--li
 .tray-cal-cell.is-pad { visibility:hidden; }
 .tray-cal-cell.is-day { color:#b0b8b2; background:#f4f6f3; }
 .tray-cal-cell.is-ordered { background:var(--sage-soft); color:var(--sage); font-weight:700; }
+.tray-cal-cell.is-multi { display:flex; flex-direction:column; line-height:1; gap:1px; }
+.tray-cal-qty { font-size:8px; font-weight:700; }
+.tray-cal.is-large .tray-cal-qty { font-size:10px; }
 .tray-cal-cell.is-morning { background:var(--gold-soft); color:var(--gold); font-weight:700; }
 .tray-cal-cell.is-afternoon { background:var(--blue-soft); color:var(--blue); font-weight:700; }
 .tray-cal-legend { display:flex; align-items:center; gap:8px; margin:0; font-size:11px; flex-wrap:wrap; }
