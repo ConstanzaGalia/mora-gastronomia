@@ -60,8 +60,15 @@ export default async function ViandasPage({
   const prev = shiftMonth(month, -1)
   const next = shiftMonth(month, 1)
   const csvRows = monthlyTraysCsv(report)
+  const employeeTotal = report.total - report.extras.total
   const summary = [
     report.total === 1 ? '1 vianda' : `${report.total} viandas`,
+    report.extras.total > 0
+      ? [
+          employeeTotal > 0 ? `${employeeTotal} de empleados` : '',
+          report.extras.total === 1 ? '1 extra' : `${report.extras.total} extras`,
+        ].filter(Boolean).join(' · ')
+      : '',
     report.mealShiftsEnabled && report.morningTotal
       ? (report.morningTotal === 1 ? '1 a la mañana' : `${report.morningTotal} a la mañana`)
       : '',
@@ -69,13 +76,14 @@ export default async function ViandasPage({
       ? (report.afternoonTotal === 1 ? '1 a la tarde' : `${report.afternoonTotal} a la tarde`)
       : '',
   ].filter(Boolean).join(' · ')
+  const hasRows = report.employees.length > 0 || report.extras.total > 0
 
   return (
     <>
       <PageHeader
         eyebrow="VIANDAS"
         title={report.companyName}
-        description={`Viandas pedidas en ${formatMonth(month)}. Solo cuentan las bandejas elegidas por cada persona.`}
+        description={`Viandas pedidas en ${formatMonth(month)}. Suma las bandejas de cada persona y las bandejas extra de la empresa.`}
         action={<CsvButton filename={`viandas-${slugFile(report.companyName)}-${month}.csv`} rows={csvRows} />}
       />
       <FilterForm className="form-row">
@@ -106,10 +114,10 @@ export default async function ViandasPage({
             <p className="muted">{summary || 'Sin viandas en este mes.'}</p>
           </div>
         </div>
-        {report.employees.length === 0 ? (
+        {!hasRows ? (
           <EmptyState
             title="Sin viandas"
-            description="Cuando alguien elija bandeja ese mes, aparece acá."
+            description="Cuando alguien elija bandeja o se carguen extras ese mes, aparece acá."
           />
         ) : (
           <div className="table-wrap">
@@ -144,6 +152,24 @@ export default async function ViandasPage({
                     </td>
                   </tr>
                 ))}
+                {report.extras.total > 0 && (
+                  <tr className="viandas-extras">
+                    <td>Bandejas extras</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td className="num">{report.extras.total}</td>
+                    {report.mealShiftsEnabled ? <td className="num">—</td> : null}
+                    {report.mealShiftsEnabled ? <td className="num">—</td> : null}
+                    <td>
+                      <TrayDaysPopup
+                        month={month}
+                        days={report.extras.days}
+                        personName="Bandejas extras"
+                        showShifts={false}
+                      />
+                    </td>
+                  </tr>
+                )}
               </tbody>
               <tfoot>
                 <tr className="report-total">
