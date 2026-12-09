@@ -390,7 +390,12 @@ fieldset legend { font-size:11px; font-weight:700; color:#66736b; padding:0 6px;
 .diner-sector { page-break-inside:avoid; }
 .diner-sector-row th { background:#f4f7f4; color:#2c3831; font:700 12px Arial, Helvetica, sans-serif; letter-spacing:.4px; text-transform:uppercase; padding:10px; border-bottom:1px solid var(--line); }
 .remito-print { display:flex; flex-direction:column; gap:24px; }
-.remito-sheet { background:#fff; border:1px solid var(--line); border-radius:14px; padding:28px 32px 32px; }
+.remito-pair { display:grid; grid-template-columns:1fr; gap:24px; }
+@media (min-width:1100px) {
+  .remito-pair { grid-template-columns:1fr 1fr; align-items:stretch; }
+}
+.remito-sheet { background:#fff; border:1px solid var(--line); border-radius:14px; padding:28px 32px 32px; display:flex; flex-direction:column; min-width:0; }
+.remito-body { flex:1; display:flex; flex-direction:column; }
 .remito-letterhead { display:flex; justify-content:space-between; gap:24px; align-items:flex-start; border-bottom:2px solid var(--coral); padding-bottom:18px; margin-bottom:18px; }
 .remito-brand { display:flex; align-items:center; gap:12px; }
 .remito-brand-eyebrow, .remito-brand-sub { display:block; font-size:10px; letter-spacing:.7px; text-transform:uppercase; color:#87908a; font-weight:700; }
@@ -414,7 +419,7 @@ fieldset legend { font-size:11px; font-weight:700; color:#66736b; padding:0 6px;
 .remito-table th.remito-qty { text-align:right; }
 .remito-cat { display:block; margin-top:2px; font-size:11px; color:#8b958e; }
 .remito-table tfoot td { border-top:2px solid var(--line); border-bottom:0; font-weight:700; padding-top:12px; }
-.remito-footer { margin-top:28px; display:flex; justify-content:space-between; align-items:flex-end; gap:24px; }
+.remito-footer { margin-top:auto; padding-top:28px; display:flex; justify-content:space-between; align-items:flex-end; gap:24px; }
 .remito-signs { display:grid; grid-template-columns:1fr 1fr; gap:32px; flex:1; }
 .remito-signs p { margin:0; border-top:1px solid var(--line); padding-top:8px; min-width:140px; }
 .remito-signs span { font-size:11px; letter-spacing:.4px; text-transform:uppercase; color:#8b958e; font-weight:700; }
@@ -662,11 +667,59 @@ a.text-button { text-decoration:none; }
   .diner-sheet thead, .remito-table thead { display:table-header-group; }
   .diner-sector { page-break-inside:avoid; }
   .diner-sector-row th, .remito-x { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  .remito-print { gap:0; }
-  .remito-sheet { break-after:page; page-break-after:always; }
-  .remito-sheet:last-child { break-after:auto; page-break-after:auto; }
+  html:has(.remito-print),
+  html:has(.remito-print) body,
+  html:has(.remito-print) body:has(.app-shell),
+  html:has(.remito-print) .app-shell,
+  html:has(.remito-print) .main-content {
+    height:100% !important;
+  }
+  html:has(.remito-print) .content-wrap,
+  html:has(.remito-print) .remito-print {
+    height:100%;
+  }
+  .remito-print { gap:0; page:remito; }
+  .remito-pair {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:0;
+    align-items:stretch;
+    height:100%;
+    break-inside:avoid;
+    page-break-inside:avoid;
+  }
+  .remito-sheet {
+    break-after:auto;
+    page-break-after:auto;
+    break-inside:avoid;
+    page-break-inside:avoid;
+    padding:3mm 4mm;
+    min-height:100%;
+  }
+  .remito-sheet + .remito-sheet {
+    border-left:1px dashed #c4cbc6;
+    padding-left:6mm;
+    margin-left:2mm;
+  }
+  .remito-letterhead { gap:12px; padding-bottom:8px; margin-bottom:8px; }
+  .remito-brand { gap:8px; }
+  .remito-brand .brand-logo { width:32px; height:32px; }
+  .remito-brand strong { font-size:22px; }
+  .remito-x { width:32px; height:32px; font-size:16px; }
+  .remito-doc { min-width:0; }
+  .remito-number { font-size:14px; }
+  .remito-date { margin-top:6px; }
+  .remito-party { gap:4px; margin-bottom:8px; }
+  .remito-party p { font-size:12px; }
+  .remito-table th, .remito-table td { padding:3px 6px; }
+  .remito-table td { font-size:12px; }
+  .remito-table tfoot td { padding-top:8px; }
+  .remito-cat { display:inline; margin:0 0 0 6px; }
+  .remito-footer { padding-top:12px; }
+  .remito-signs { gap:16px; }
 }
 @page { size:A4; margin:16mm; }
+@page remito { size:A4 landscape; margin:8mm; }
 @media (prefers-color-scheme: dark) { :root { color-scheme:light; } }
 .period-nav { display:flex; align-items:center; gap:12px; margin:0 0 18px; }
 .period-nav strong { min-width:150px; text-align:center; font:600 15px Georgia,serif; text-transform:capitalize; }

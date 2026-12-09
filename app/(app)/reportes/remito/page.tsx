@@ -162,10 +162,12 @@ export default async function RemitoPage({
     <div className="remito-print">
       <div className="diner-toolbar">
         <Link className="text-button" href={backHref(fecha, isCompanyAdmin ? null : company.id, turno, sector)}>Volver a reportes</Link>
-        <DinerPrintButton />
+        <DinerPrintButton pageSize="landscape" />
       </div>
-      <RemitoSheet {...sheetProps} copy="ORIGINAL" />
-      <RemitoSheet {...sheetProps} copy="DUPLICADO" />
+      <div className="remito-pair">
+        <RemitoSheet {...sheetProps} copy="ORIGINAL" />
+        <RemitoSheet {...sheetProps} copy="DUPLICADO" />
+      </div>
     </div>
   )
 }
