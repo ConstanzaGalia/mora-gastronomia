@@ -1,13 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import type { ExpenseMethod } from '@/lib/balance'
+import { EXPENSE_METHOD_LABEL, type ExpenseMethod } from '@/lib/balance'
 
-const METHODS: { value: ExpenseMethod; label: string }[] = [
-  { value: 'EFECTIVO', label: 'Efectivo' },
-  { value: 'TARJETA', label: 'Tarjeta' },
-  { value: 'CUENTA_CORRIENTE', label: 'Cuenta corriente' },
-]
+const METHODS: ExpenseMethod[] = ['EFECTIVO', 'TRANSFERENCIA', 'TARJETA', 'CUENTA_CORRIENTE']
 
 export function ExpensePaymentFields({
   suppliers,
@@ -26,7 +22,7 @@ export function ExpensePaymentFields({
       <label className="field">Monto<input name="amount" inputMode="decimal" placeholder="0,00" required /></label>
       <label className="field">Medio
         <select name="method" value={method} onChange={(event) => setMethod(event.target.value as ExpenseMethod)}>
-          {METHODS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          {METHODS.map((value) => <option key={value} value={value}>{EXPENSE_METHOD_LABEL[value]}</option>)}
         </select>
       </label>
       <label className="field">Proveedor

@@ -24,7 +24,7 @@ function balancePath(formData: FormData) {
   })
 }
 
-const EXPENSE_METHODS: ExpenseMethod[] = ['EFECTIVO', 'TARJETA', 'CUENTA_CORRIENTE']
+const EXPENSE_METHODS: ExpenseMethod[] = ['EFECTIVO', 'TRANSFERENCIA', 'TARJETA', 'CUENTA_CORRIENTE']
 
 function readExpenseMethod(raw: FormDataEntryValue | null): ExpenseMethod | null {
   const value = String(raw ?? '')
@@ -137,7 +137,7 @@ export async function saveExpense(formData: FormData) {
   if (!spentOn) redirectWithError(back, 'La fecha del gasto no es válida.')
   if (!concept) redirectWithError(back, 'El concepto del gasto es obligatorio.')
   if (amount == null || amount <= 0) redirectWithError(back, 'El gasto tiene que ser mayor a cero.')
-  if (!method) redirectWithError(back, 'Elegí si fue efectivo, tarjeta o cuenta corriente.')
+  if (!method) redirectWithError(back, 'Elegí si fue efectivo, transferencia, tarjeta o cuenta corriente.')
   if (method === 'CUENTA_CORRIENTE' && !supplierId) redirectWithError(back, 'La cuenta corriente necesita un proveedor.')
   if (supplierId && !(await supplierInSpace(supplierId, session.spaceId))) redirectWithError(back, 'No encontramos ese proveedor.')
 

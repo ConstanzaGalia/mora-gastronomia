@@ -116,19 +116,23 @@ export function sumPaidFixed(rows: { year: number; month: number; status: string
 
 export type BalanceSection = 'empresas' | 'gastos' | 'proveedores' | 'echeqs' | 'fijos'
 
-export type ExpenseMethod = 'EFECTIVO' | 'TARJETA' | 'CUENTA_CORRIENTE'
+export type ExpenseMethod = 'EFECTIVO' | 'TRANSFERENCIA' | 'TARJETA' | 'CUENTA_CORRIENTE'
+export type EventExpenseMethod = Exclude<ExpenseMethod, 'CUENTA_CORRIENTE'>
+
+export const EVENT_EXPENSE_METHODS: EventExpenseMethod[] = ['EFECTIVO', 'TRANSFERENCIA', 'TARJETA']
 
 export const EXPENSE_METHOD_LABEL: Record<ExpenseMethod, string> = {
   EFECTIVO: 'Efectivo',
+  TRANSFERENCIA: 'Transferencia',
   TARJETA: 'Tarjeta',
   CUENTA_CORRIENTE: 'Cuenta corriente',
 }
 
 type ExpenseSettlement = { method: ExpenseMethod | null; supplier_id: string | null }
 
-/** Efectivo y tarjeta entran en los gastos del período. Cuenta corriente no, hasta que se pague. */
+/** Efectivo, transferencia y tarjeta entran en los gastos del período. Cuenta corriente no, hasta que se pague. */
 export function expenseCountsInPeriod(expense: ExpenseSettlement) {
-  if (expense.method === 'EFECTIVO' || expense.method === 'TARJETA') return true
+  if (expense.method === 'EFECTIVO' || expense.method === 'TRANSFERENCIA' || expense.method === 'TARJETA') return true
   if (expense.method === 'CUENTA_CORRIENTE') return false
   return !expense.supplier_id
 }

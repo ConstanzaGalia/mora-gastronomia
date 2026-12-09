@@ -1,5 +1,6 @@
 import { FormDialog } from '@/components/form-dialog'
 import { saveEvent, saveEventExpense, saveEventPayment } from '@/lib/actions/events'
+import { EVENT_EXPENSE_METHODS, EXPENSE_METHOD_LABEL } from '@/lib/balance'
 import { businessToday, moneyInput } from '@/lib/format'
 import {
   EVENT_STATUS_LABEL,
@@ -103,8 +104,9 @@ export function EventExpenseMethodField() {
   return (
     <label className="field">Medio
       <select name="method" defaultValue="EFECTIVO" required>
-        <option value="EFECTIVO">Efectivo</option>
-        <option value="TARJETA">Tarjeta</option>
+        {EVENT_EXPENSE_METHODS.map((value) => (
+          <option key={value} value={value}>{EXPENSE_METHOD_LABEL[value]}</option>
+        ))}
       </select>
     </label>
   )

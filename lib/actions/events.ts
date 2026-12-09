@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { assertEventosSpace, assertRole, requireSession } from '@/lib/session'
 import { describeError, parseAmount } from '@/lib/format'
 import { redirectWithError, sameOriginPath } from '@/lib/redirect-error'
+import { EVENT_EXPENSE_METHODS, type EventExpenseMethod } from '@/lib/balance'
 import type { EventStatus, PaymentMethod } from '@/lib/events'
 
 const STATUSES: EventStatus[] = ['BORRADOR', 'CONFIRMADO', 'REALIZADO', 'CANCELADO']
@@ -39,11 +40,9 @@ function readMethod(raw: FormDataEntryValue | null): PaymentMethod | null {
   return METHODS.includes(value as PaymentMethod) ? value as PaymentMethod : null
 }
 
-const EXPENSE_METHODS = ['EFECTIVO', 'TARJETA'] as const
-
-function readExpenseMethod(raw: FormDataEntryValue | null) {
+function readExpenseMethod(raw: FormDataEntryValue | null): EventExpenseMethod | null {
   const value = String(raw ?? '')
-  return EXPENSE_METHODS.includes(value as typeof EXPENSE_METHODS[number]) ? value as typeof EXPENSE_METHODS[number] : null
+  return EVENT_EXPENSE_METHODS.includes(value as EventExpenseMethod) ? value as EventExpenseMethod : null
 }
 
 function readGuests(raw: FormDataEntryValue | null) {
@@ -138,7 +137,7 @@ export async function saveEventExpense(formData: FormData) {
   if (!spentOn) redirectWithError(back, 'La fecha del gasto no es válida.')
   if (!concept) redirectWithError(back, 'El concepto es obligatorio.')
   if (amount == null || amount <= 0) redirectWithError(back, 'El gasto tiene que ser mayor a cero.')
-  if (!method) redirectWithError(back, 'Elegí si fue efectivo o tarjeta.')
+  if (!method) redirectWithError(back, 'Elegí si fue efectivo, transferencia o tarjeta.')
 
   const supabase = await createClient()
   const { data: event } = await supabase.from('events').select('id').eq('id', eventId).eq('business_space_id', session.spaceId).maybeSingle()
