@@ -395,8 +395,8 @@ function ExpensesSection({
   const title = supplierName ? `Gastos de ${supplierName}` : proveedor === 'ninguno' ? 'Gastos sin proveedor' : `Gastos del ${periodName}`
   const countLabel = visible.length === 1 ? '1 factura' : `${visible.length} facturas`
   const hint = proveedor && visible.length
-    ? `${countLabel} · ${formatMoney(total)}. Efectivo y tarjeta entran en los gastos; cuenta corriente queda en la deuda.`
-    : 'Efectivo y tarjeta entran en este período. Cuenta corriente queda en la deuda del proveedor hasta que anotes el pago.'
+    ? `${countLabel} · ${formatMoney(total)}. Efectivo, transferencia y tarjeta entran en los gastos; cuenta corriente queda en la deuda.`
+    : 'Efectivo, transferencia y tarjeta entran en este período. Cuenta corriente queda en la deuda del proveedor hasta que anotes el pago.'
   const empty = supplierName
     ? `${supplierName} no tiene gastos en este ${periodName}.`
     : proveedor === 'ninguno'

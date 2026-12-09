@@ -2180,7 +2180,7 @@ export type Database = {
       app_role: "ORG_ADMIN" | "SPACE_ADMIN" | "KITCHEN" | "COMPANY_ADMIN" | "EMPLOYEE" | "SCOPED"
       calendar_week_status: "DRAFT" | "PUBLISHED"
       event_status: "BORRADOR" | "CONFIRMADO" | "REALIZADO" | "CANCELADO"
-      expense_method: "EFECTIVO" | "TARJETA" | "CUENTA_CORRIENTE"
+      expense_method: "EFECTIVO" | "TRANSFERENCIA" | "TARJETA" | "CUENTA_CORRIENTE"
       market_order_status: "RECIBIDO" | "CONFIRMADO" | "ENTREGADO" | "CANCELADO"
       meal_shift: "MORNING" | "AFTERNOON"
       fixed_month_status: "PENDIENTE" | "PAGADO" | "NO_APLICA"
@@ -2319,7 +2319,7 @@ export const Constants = {
       app_role: ["ORG_ADMIN", "SPACE_ADMIN", "KITCHEN", "COMPANY_ADMIN", "EMPLOYEE", "SCOPED"],
       calendar_week_status: ["DRAFT", "PUBLISHED"],
       event_status: ["BORRADOR", "CONFIRMADO", "REALIZADO", "CANCELADO"],
-      expense_method: ["EFECTIVO", "TARJETA", "CUENTA_CORRIENTE"],
+      expense_method: ["EFECTIVO", "TRANSFERENCIA", "TARJETA", "CUENTA_CORRIENTE"],
       market_order_status: ["RECIBIDO", "CONFIRMADO", "ENTREGADO", "CANCELADO"],
       meal_shift: ["MORNING", "AFTERNOON"],
       fixed_month_status: ["PENDIENTE", "PAGADO", "NO_APLICA"],
