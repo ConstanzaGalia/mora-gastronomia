@@ -58,7 +58,7 @@ export default async function PedidosEmpresaPage({
   const week = Array.isArray(day?.calendar_weeks) ? day.calendar_weeks[0] : day?.calendar_weeks
   const dayId = day?.is_service_day && week?.status === 'PUBLISHED' ? day.id : null
 
-  const [{ data: availability }, { data: enabled }, { data: extras }] = await Promise.all([
+  const [{ data: availability }, { data: enabled }, { data: extras }, { data: closed }] = await Promise.all([
     dayId
       ? supabase.from('daily_availability').select('category_id, option_id, sort_order, gastronomic_categories(name, sort_order), gastronomic_options(name, active, is_celiac)').eq('calendar_day_id', dayId)
       : Promise.resolve({ data: [] }),
@@ -66,7 +66,9 @@ export default async function PedidosEmpresaPage({
     dayId
       ? supabase.from('company_day_extras').select('option_id, quantity').eq('calendar_day_id', dayId).eq('company_id', companyId)
       : Promise.resolve({ data: [] }),
+    supabase.rpc('menu_day_is_closed', { p_service_date: date, p_company_id: companyId }),
   ])
+  const menuClosed = Boolean(closed)
 
   const enabledIds = new Set((enabled ?? []).map((row) => row.category_id))
   const menu = buildMenuGroups(availability ?? [], enabledIds)
@@ -102,6 +104,8 @@ export default async function PedidosEmpresaPage({
       {error && <p className="error-banner">{error}</p>}
       {!dayId ? (
         <EmptyState title={`Sin menú el ${formatDay(date)}`} description="Ese día no está publicado como día de servicio." />
+      ) : menuClosed ? (
+        <EmptyState title={`Sin menú el ${formatDay(date)}`} description="Este día está cerrado para esta empresa. No se pueden cargar pedidos." />
       ) : menu.length === 0 ? (
         <EmptyState title="Sin categorías habilitadas" description="Habilitá bandeja, postre o bebida en la ficha de la empresa." />
       ) : (

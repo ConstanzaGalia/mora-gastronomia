@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { assertRole, requireSession } from '@/lib/session'
 import { addDays, describeError } from '@/lib/format'
 import { redirectWithError } from '@/lib/redirect-error'
+import type { Json } from '@/lib/database.types'
 
 export async function createWeek(_prev: { error: string }, formData: FormData) {
   const session = await requireSession()
@@ -188,6 +189,58 @@ export async function saveExtensions(formData: FormData) {
   revalidatePath(`/calendario/${weekId}`)
   revalidatePath('/mi-menu')
   revalidatePath('/elecciones')
+}
+
+export async function saveClosures(formData: FormData) {
+  const session = await requireSession()
+  assertRole(session, ['ORG_ADMIN', 'SPACE_ADMIN'])
+  const weekId = String(formData.get('week_id') ?? '')
+  const supabase = await createClient()
+  const { data: days } = await supabase
+    .from('calendar_days')
+    .select('service_date, is_service_day')
+    .eq('calendar_week_id', weekId)
+    .eq('business_space_id', session.spaceId)
+  const serviceDates = new Set((days ?? []).filter((day) => day.is_service_day).map((day) => day.service_date))
+  if (serviceDates.size === 0) redirectWithError(`/calendario/${weekId}`, 'No hay días de servicio en esa semana.')
+
+  const { data: companies } = await supabase
+    .from('companies')
+    .select('id')
+    .eq('business_space_id', session.spaceId)
+    .eq('active', true)
+  const companyIds = new Set((companies ?? []).map((company) => company.id))
+  const globalDates = new Set<string>()
+  const closures: { service_date: string; company_id: string | null }[] = []
+  for (const value of formData.getAll('closure')) {
+    const [serviceDate, companyId] = String(value).split('|')
+    if (!serviceDates.has(serviceDate)) continue
+    if (companyId === '*') globalDates.add(serviceDate)
+  }
+  for (const value of formData.getAll('closure')) {
+    const [serviceDate, companyId] = String(value).split('|')
+    if (!serviceDates.has(serviceDate) || globalDates.has(serviceDate)) continue
+    if (!companyId || companyId === '*' || !companyIds.has(companyId)) continue
+    closures.push({ service_date: serviceDate, company_id: companyId })
+  }
+  for (const serviceDate of globalDates) closures.push({ service_date: serviceDate, company_id: null })
+
+  const { data: cancelled, error } = await supabase.rpc('save_menu_day_closures', {
+    p_week_id: weekId,
+    p_closures: closures as Json,
+  })
+  if (error) redirectWithError(`/calendario/${weekId}`, describeError(error))
+
+  revalidatePath(`/calendario/${weekId}`)
+  revalidatePath('/calendario')
+  revalidatePath('/mi-menu')
+  revalidatePath('/elecciones')
+  revalidatePath('/inicio')
+  revalidatePath('/comensales')
+  revalidatePath('/reportes')
+  revalidatePath('/pedidos-empresa')
+  revalidatePath('/balance')
+  redirect(`/calendario/${weekId}?cerrados=${cancelled ?? 0}`)
 }
 
 export async function setWeekStatus(formData: FormData) {

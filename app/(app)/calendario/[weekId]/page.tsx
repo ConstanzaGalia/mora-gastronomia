@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { AvailabilityForm } from '@/components/availability-form'
+import { ClosureForm } from '@/components/closure-form'
 import { ExtensionForm } from '@/components/extension-form'
 import { PageHeader } from '@/components/page-header'
 import { StatusBadge } from '@/components/status-badge'
@@ -14,10 +15,11 @@ export default async function WeekPage({
   searchParams,
 }: {
   params: Promise<{ weekId: string }>
-  searchParams: Promise<{ error?: string }>
+  searchParams: Promise<{ error?: string; cerrados?: string }>
 }) {
   const { weekId } = await params
-  const { error } = await searchParams
+  const { error, cerrados } = await searchParams
+  const cancelled = cerrados !== undefined && /^\d+$/.test(cerrados) ? Number(cerrados) : null
   const session = await requireSession()
   assertRole(session, ['ORG_ADMIN', 'SPACE_ADMIN'])
   assertViandasSpace(session)
@@ -31,7 +33,8 @@ export default async function WeekPage({
   if (!week || week.business_space_id !== session.spaceId) notFound()
 
   const dayIds = week.calendar_days.map((day) => day.id)
-  const [{ data: categories }, { data: companies }, { data: extensions }] = await Promise.all([
+  const serviceDates = week.calendar_days.map((day) => day.service_date)
+  const [{ data: categories }, { data: companies }, { data: extensions }, { data: closures }] = await Promise.all([
     supabase
       .from('gastronomic_categories')
       .select('id, name, slug, sort_order, gastronomic_options(id, name, active, sort_order, is_celiac)')
@@ -42,6 +45,9 @@ export default async function WeekPage({
     dayIds.length === 0
       ? Promise.resolve({ data: [] })
       : supabase.from('day_company_extensions').select('calendar_day_id, company_id').in('calendar_day_id', dayIds),
+    serviceDates.length === 0
+      ? Promise.resolve({ data: [] })
+      : supabase.from('menu_day_closures').select('service_date, company_id').eq('business_space_id', session.spaceId).in('service_date', serviceDates),
   ])
 
   const published = week.status === 'PUBLISHED'
@@ -75,6 +81,15 @@ export default async function WeekPage({
         }
       />
       {error && <p className="error-banner">{error}</p>}
+      {cancelled !== null && (
+        <p className="success-banner">
+          {cancelled === 0
+            ? 'Días sin menú guardados.'
+            : cancelled === 1
+              ? 'Días sin menú guardados. Se anuló 1 elección.'
+              : `Días sin menú guardados. Se anularon ${cancelled} elecciones.`}
+        </p>
+      )}
       <AvailabilityForm
         weekId={week.id}
         published={published}
@@ -95,6 +110,15 @@ export default async function WeekPage({
         }))}
         companies={companies ?? []}
         enabled={(extensions ?? []).map((row) => `${row.calendar_day_id}|${row.company_id}`)}
+      />
+      <ClosureForm
+        weekId={week.id}
+        days={[...week.calendar_days].sort((a, b) => a.service_date.localeCompare(b.service_date)).map((day) => ({
+          serviceDate: day.service_date,
+          isServiceDay: day.is_service_day,
+        }))}
+        companies={companies ?? []}
+        closed={(closures ?? []).map((row) => `${row.service_date}|${row.company_id ?? '*'}`)}
       />
     </>
   )

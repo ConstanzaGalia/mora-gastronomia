@@ -378,6 +378,33 @@ export type Database = {
         }
         Relationships: []
       }
+      menu_day_closures: {
+        Row: {
+          business_space_id: string
+          company_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          service_date: string
+        }
+        Insert: {
+          business_space_id: string
+          company_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          service_date: string
+        }
+        Update: {
+          business_space_id?: string
+          company_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          service_date?: string
+        }
+        Relationships: []
+      }
       document_categories: {
         Row: {
           business_space_id: string
@@ -2140,9 +2167,17 @@ export type Database = {
           trays: number
         }[]
       }
+      menu_day_is_closed: {
+        Args: { p_service_date: string; p_company_id: string }
+        Returns: boolean
+      }
       save_company_extras: {
         Args: { p_calendar_day_id: string; p_items: Json; p_company_id?: string }
         Returns: undefined
+      }
+      save_menu_day_closures: {
+        Args: { p_week_id: string; p_closures: Json }
+        Returns: number
       }
       save_employee_choice: {
         Args: {

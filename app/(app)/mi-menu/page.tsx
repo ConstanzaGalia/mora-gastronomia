@@ -68,14 +68,17 @@ export default async function MiMenuPage() {
     }
     chosenByDate.set(row.service_date, current)
   }
-  const weeks = groupWeeks(menus.map((menu) => ({
-    serviceDate: menu.serviceDate,
-    companies: menu.companies,
-    selectionId: selectionByDate.get(menu.serviceDate)?.id ?? null,
-    selectionCompanyId: selectionByDate.get(menu.serviceDate)?.company_id ?? null,
-    chosenItems: chosenByDate.get(menu.serviceDate)?.items ?? [],
-    chosenMealShift: chosenByDate.get(menu.serviceDate)?.mealShift ?? null,
-  })))
+  const weeks = groupWeeks(menus.flatMap((menu) => {
+    if (menu.companies.length === 0) return []
+    return [{
+      serviceDate: menu.serviceDate,
+      companies: menu.companies,
+      selectionId: selectionByDate.get(menu.serviceDate)?.id ?? null,
+      selectionCompanyId: selectionByDate.get(menu.serviceDate)?.company_id ?? null,
+      chosenItems: chosenByDate.get(menu.serviceDate)?.items ?? [],
+      chosenMealShift: chosenByDate.get(menu.serviceDate)?.mealShift ?? null,
+    }]
+  }))
 
   const [{ data: enabled }, { data: extensions }, { data: profile }] = await Promise.all([
     companyIds.length
