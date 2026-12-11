@@ -32,7 +32,9 @@ export default async function MiMenuPage() {
   const serviceDays = (days ?? []).filter((day) => day.is_service_day)
   const menus = await Promise.all(serviceDays.map(async (day) => {
     const { data } = await supabase.rpc('get_my_menu', { p_service_date: day.service_date })
-    return { serviceDate: day.service_date, companies: groupByCompany(data ?? []) }
+    const companies = groupByCompany(data ?? [])
+    const closed = companies.length === 0 && companyIds.length > 0 && await dayClosedForEveryCompany(supabase, day.service_date, companyIds)
+    return { serviceDate: day.service_date, companies, closed }
   }))
   const [{ data: selections }, { data: selectionDetails }] = await Promise.all([
     supabase
@@ -68,14 +70,18 @@ export default async function MiMenuPage() {
     }
     chosenByDate.set(row.service_date, current)
   }
-  const weeks = groupWeeks(menus.map((menu) => ({
-    serviceDate: menu.serviceDate,
-    companies: menu.companies,
-    selectionId: selectionByDate.get(menu.serviceDate)?.id ?? null,
-    selectionCompanyId: selectionByDate.get(menu.serviceDate)?.company_id ?? null,
-    chosenItems: chosenByDate.get(menu.serviceDate)?.items ?? [],
-    chosenMealShift: chosenByDate.get(menu.serviceDate)?.mealShift ?? null,
-  })))
+  const weeks = groupWeeks(menus.flatMap((menu) => {
+    if (menu.companies.length === 0 && !menu.closed) return []
+    return [{
+      serviceDate: menu.serviceDate,
+      companies: menu.companies,
+      closed: menu.closed,
+      selectionId: menu.closed ? null : selectionByDate.get(menu.serviceDate)?.id ?? null,
+      selectionCompanyId: menu.closed ? null : selectionByDate.get(menu.serviceDate)?.company_id ?? null,
+      chosenItems: menu.closed ? [] : chosenByDate.get(menu.serviceDate)?.items ?? [],
+      chosenMealShift: menu.closed ? null : chosenByDate.get(menu.serviceDate)?.mealShift ?? null,
+    }]
+  }))
 
   const [{ data: enabled }, { data: extensions }, { data: profile }] = await Promise.all([
     companyIds.length
@@ -120,6 +126,21 @@ export default async function MiMenuPage() {
       )}
     </>
   )
+}
+
+async function dayClosedForEveryCompany(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  serviceDate: string,
+  companyIds: string[],
+) {
+  const flags = await Promise.all(companyIds.map(async (companyId) => {
+    const { data } = await supabase.rpc('menu_day_is_closed', {
+      p_service_date: serviceDate,
+      p_company_id: companyId,
+    })
+    return Boolean(data)
+  }))
+  return flags.every(Boolean)
 }
 
 function groupWeeks(days: MenuWeekDay[]): MenuWeekGroup[] {

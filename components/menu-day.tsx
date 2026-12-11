@@ -35,6 +35,7 @@ export type MenuWeekDay = {
   selectionCompanyId: string | null
   chosenItems?: MenuChosenItem[]
   chosenMealShift?: MealShift | null
+  closed?: boolean
 }
 
 export type MenuWeekGroup = {
@@ -42,7 +43,7 @@ export type MenuWeekGroup = {
   days: MenuWeekDay[]
 }
 
-type DayState = 'elegida' | 'abierta' | 'cerrada' | 'sin-menu'
+type DayState = 'elegida' | 'abierta' | 'cerrada' | 'sin-menu' | 'dia-cerrado'
 
 export function MenuWeek({ weeks, today, isCeliac = false }: { weeks: MenuWeekGroup[]; today: string; isCeliac?: boolean }) {
   const defaultWeek = weeks.find((week) => week.start === mondayOf(today))?.start ?? weeks[0]?.start ?? ''
@@ -119,6 +120,20 @@ function DayCombination({ day, isCeliac }: { day: MenuWeekDay; isCeliac: boolean
   const groups = categoryGroups(rows)
   const open = rows[0]?.window_open ?? false
   const status = dayState(day)
+  if (status === 'dia-cerrado') {
+    return (
+      <section className="panel menu-combo">
+        <div className="panel-heading">
+          <div>
+            <h2>{formatLongDate(day.serviceDate)}</h2>
+            <p className="muted">Este día está cerrado. No hay menú para elegir.</p>
+          </div>
+          <span className={`status-badge ${badgeTone(status)}`}>{stateLabel(status)}</span>
+        </div>
+        <p className="muted ledger-empty">Tu empresa no trabaja este día.</p>
+      </section>
+    )
+  }
   const chosen = status === 'elegida'
   const showForm = open && (!chosen || editing)
   const several = day.companies.length > 1
@@ -402,6 +417,7 @@ function defaultCompany(day: MenuWeekDay) {
 }
 
 function dayState(day: MenuWeekDay): DayState {
+  if (day.closed) return 'dia-cerrado'
   const chosen = Boolean(day.selectionId) || day.companies.some((company) => company.rows.some((row) => row.is_selected))
   if (chosen) return 'elegida'
   if (day.companies.length === 0) return 'sin-menu'
@@ -413,13 +429,14 @@ function stateLabel(state: DayState) {
   if (state === 'elegida') return 'Elegida'
   if (state === 'abierta') return 'Por elegir'
   if (state === 'sin-menu') return 'Sin menú'
+  if (state === 'dia-cerrado') return 'Día cerrado'
   return 'Sin elegir'
 }
 
 function badgeTone(state: DayState) {
   if (state === 'elegida') return 'published'
   if (state === 'abierta') return 'editing'
-  if (state === 'sin-menu') return 'muted'
+  if (state === 'sin-menu' || state === 'dia-cerrado') return 'muted'
   return 'locked'
 }
 
@@ -427,6 +444,7 @@ function firstDay(days: MenuWeekDay[]) {
   return (
     days.find((day) => dayState(day) === 'abierta')?.serviceDate
     ?? days.find((day) => defaultCompany(day)?.rows[0]?.window_open)?.serviceDate
+    ?? days.find((day) => dayState(day) !== 'dia-cerrado')?.serviceDate
     ?? days[0]?.serviceDate
     ?? null
   )

@@ -362,12 +362,16 @@ async function CompanyHome({ session }: { session: SessionContext }) {
 
   const uniqueMembers = [...new Map((members ?? []).map((member) => [member.user_id, member])).values()]
   const employeeIds = uniqueMembers.map((member) => member.user_id)
-  const { data: day } = await supabase
-    .from('calendar_days')
-    .select('id, is_service_day, calendar_weeks!inner(status)')
-    .eq('business_space_id', session.spaceId)
-    .eq('service_date', focusDate)
-    .maybeSingle()
+  const [{ data: day }, { data: closed }] = await Promise.all([
+    supabase
+      .from('calendar_days')
+      .select('id, is_service_day, calendar_weeks!inner(status)')
+      .eq('business_space_id', session.spaceId)
+      .eq('service_date', focusDate)
+      .maybeSingle(),
+    supabase.rpc('menu_day_is_closed', { p_service_date: focusDate, p_company_id: companyId }),
+  ])
+  const menuClosed = Boolean(closed)
 
   const [{ data: selections }, { data: extras }, optionsResult] = await Promise.all([
     employeeIds.length
@@ -401,7 +405,7 @@ async function CompanyHome({ session }: { session: SessionContext }) {
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))
 
-  const menuPublished = Boolean(day?.is_service_day && day.calendar_weeks.status === 'PUBLISHED')
+  const menuPublished = Boolean(day?.is_service_day && day.calendar_weeks.status === 'PUBLISHED') && !menuClosed
   const chosenCount = chosenIds.size
   const employeeCount = uniqueMembers.length
   const extraTotal = (extras ?? []).reduce((sum, row) => sum + Number(row.quantity), 0)
@@ -413,13 +417,13 @@ async function CompanyHome({ session }: { session: SessionContext }) {
       <PageHeader
         eyebrow={formatLongDate(today)}
         title={`Buen día${session.profile ? `, ${session.profile.nombre}` : ''}`}
-        description={`${company?.nombre_comercial ?? 'Tu empresa'} · ${menuPublished ? `${chosenCount} de ${employeeCount} ya eligieron para ${when}` : `todavía no hay menú publicado para ${when}`}.`}
-        action={<Link className="primary-button" href={`/elecciones?fecha=${focusDate}`}>Cargar elecciones</Link>}
+        description={`${company?.nombre_comercial ?? 'Tu empresa'} · ${menuClosed ? `ese día no hay menú para tu empresa` : menuPublished ? `${chosenCount} de ${employeeCount} ya eligieron para ${when}` : `todavía no hay menú publicado para ${when}`}.`}
+        action={menuClosed ? undefined : <Link className="primary-button" href={`/elecciones?fecha=${focusDate}`}>Cargar elecciones</Link>}
       />
       <div className="stats-grid company-stats">
         <article className="stat-card"><div className="stat-icon blue"><Users size={19} /></div><div className="stat-label">Personas activas</div><div className="stat-value-row"><strong>{employeeCount}</strong></div><p>empleados y encargado</p></article>
         <article className="stat-card"><div className="stat-icon sage"><ClipboardList size={19} /></div><div className="stat-label">Ya eligieron</div><div className="stat-value-row"><strong>{chosenCount}</strong><span className="stat-of">de {employeeCount}</span></div><p>menú de {formatDay(focusDate)}</p></article>
-        <article className="stat-card"><div className="stat-icon coral"><NotebookText size={19} /></div><div className="stat-label">Faltan elegir</div><div className="stat-value-row"><strong>{menuPublished ? pending.length : '—'}</strong></div><p>{menuPublished ? `todavía sin menú para ${formatDay(focusDate)}` : 'Todavía no hay menú'}</p></article>
+        <article className="stat-card"><div className="stat-icon coral"><NotebookText size={19} /></div><div className="stat-label">Faltan elegir</div><div className="stat-value-row"><strong>{menuPublished ? pending.length : '—'}</strong></div><p>{menuClosed ? 'Día cerrado para tu empresa' : menuPublished ? `todavía sin menú para ${formatDay(focusDate)}` : 'Todavía no hay menú'}</p></article>
         <article className="stat-card"><div className="stat-icon gold"><UtensilsCrossed size={19} /></div><div className="stat-label">Extras cargados</div><div className="stat-value-row"><strong>{extraTotal}</strong></div><p>bandejas extra del día</p></article>
       </div>
 
@@ -429,9 +433,11 @@ async function CompanyHome({ session }: { session: SessionContext }) {
             <h2>Quién falta para {when}</h2>
             <p className="muted">{formatDay(focusDate)}</p>
           </div>
-          <Link className="text-button" href={`/elecciones?fecha=${focusDate}`}>Ir a elecciones</Link>
+          {menuClosed ? null : <Link className="text-button" href={`/elecciones?fecha=${focusDate}`}>Ir a elecciones</Link>}
         </div>
-        {!menuPublished ? (
+        {menuClosed ? (
+          <EmptyState title="Ese día no hay menú" description="Mora cerró este día para tu empresa. Nadie tiene que elegir." />
+        ) : !menuPublished ? (
           <EmptyState title="Todavía no hay menú publicado" description={`Cuando Mora publique el menú de ${when}, acá vas a ver quién falta elegir.`} />
         ) : pending.length === 0 ? (
           <EmptyState title="Todos eligieron" description={`Tu equipo ya confirmó el menú de ${when}.`} />

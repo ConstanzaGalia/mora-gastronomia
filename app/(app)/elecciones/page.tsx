@@ -60,7 +60,7 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
     .maybeSingle()
   const dayId = day?.is_service_day && day.calendar_weeks.status === 'PUBLISHED' ? day.id : null
 
-  const [{ data: details }, { data: availability }, { data: enabled }, { data: extras }, { data: windowOpen }] = await Promise.all([
+  const [{ data: details }, { data: availability }, { data: enabled }, { data: extras }, { data: windowOpen }, { data: closed }] = await Promise.all([
     supabase
       .from('v_selection_details')
       .select('selection_id, employee_id, category_name, option_name, option_is_celiac, status, category_sort_order, meal_shift')
@@ -77,7 +77,9 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
     dayId
       ? supabase.rpc('selection_window_open', { p_calendar_day_id: dayId, p_company_id: companyId })
       : Promise.resolve({ data: false }),
+    supabase.rpc('menu_day_is_closed', { p_service_date: date, p_company_id: companyId }),
   ])
+  const menuClosed = Boolean(closed)
 
   const enabledIds = new Set((enabled ?? []).map((row) => row.category_id))
   const menu = buildMenuGroups(availability ?? [], enabledIds)
@@ -132,11 +134,11 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
       <PageHeader
         eyebrow="ELECCIONES"
         title="Qué eligió cada persona"
-        description="Si alguien no eligió y el plazo está abierto, podés elegir por esa persona. Hasta las 9 del día del servicio podés anular un menú; no se puede volver a cargar después del cierre. Los extras se facturan aparte."
+        description={menuClosed ? 'Ese día no hay menú para tu empresa.' : 'Si alguien no eligió y el plazo está abierto, podés elegir por esa persona. Hasta las 9 del día del servicio podés anular un menú; no se puede volver a cargar después del cierre. Los extras se facturan aparte.'}
       />
       <DateForm date={date} />
       {error && <p className="error-banner">{error}</p>}
-      {!dayId ? <EmptyState title={`Sin menú el ${formatDay(date)}`} description="Ese día no está publicado como día de servicio." /> : (
+      {menuClosed ? <EmptyState title={`Sin menú el ${formatDay(date)}`} description="Ese día no hay menú para tu empresa." /> : !dayId ? <EmptyState title={`Sin menú el ${formatDay(date)}`} description="Ese día no está publicado como día de servicio." /> : (
         <>
           <section className="panel">
             <div className="panel-heading">

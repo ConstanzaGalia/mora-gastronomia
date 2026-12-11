@@ -295,6 +295,8 @@ const ERRORS: Record<string, string> = {
   SECTOR_COMPANY_MISMATCH: 'Ese sector no pertenece a esta empresa.',
   MEAL_SHIFT_REQUIRED: 'Elegí si vas a comer a la mañana o a la tarde.',
   MEAL_SHIFT_NOT_ALLOWED: 'Esta empresa no separa turnos de comida.',
+  MENU_DAY_CLOSED: 'Ese día no hay menú para tu empresa.',
+  INVALID_CLOSURES: 'El cierre del día no tiene un formato válido.',
 }
 
 export type MealShift = 'MORNING' | 'AFTERNOON'
