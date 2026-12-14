@@ -5,7 +5,7 @@ import { FilterForm } from '@/components/filter-form'
 import { PageHeader } from '@/components/page-header'
 import { assertAccessView, canPickCompany, resolveScopedCompanyId } from '@/lib/access'
 import { businessToday, formatDay } from '@/lib/format'
-import { buildMenuGroups, celiacOptionName } from '@/lib/menu'
+import { buildMenuGroups, celiacOptionName, filterMenuByCeliac } from '@/lib/menu'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 
@@ -72,6 +72,7 @@ export default async function PedidosEmpresaPage({
 
   const enabledIds = new Set((enabled ?? []).map((row) => row.category_id))
   const menu = buildMenuGroups(availability ?? [], enabledIds)
+  const extrasMenu = filterMenuByCeliac(menu, false)
   const extraByOption = new Map((extras ?? []).map((row) => [row.option_id, row.quantity]))
   const loaded = menu.flatMap((group) => group.options.filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).map((option) => ({
     category: group.name,
@@ -110,7 +111,7 @@ export default async function PedidosEmpresaPage({
         <EmptyState title="Sin categorías habilitadas" description="Habilitá bandeja, postre o bebida en la ficha de la empresa." />
       ) : (
         <>
-          {canEdit ? (
+          {canEdit && extrasMenu.length > 0 ? (
             <section className="panel">
               <div className="panel-heading">
                 <div>
@@ -123,7 +124,7 @@ export default async function PedidosEmpresaPage({
                 dayId={dayId}
                 companyId={companyId}
                 submitLabel="Guardar pedido"
-                groups={menu.map((group) => ({
+                groups={extrasMenu.map((group) => ({
                   id: group.id,
                   name: group.name,
                     options: group.options.map((option) => ({

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
 import type { MealShift } from '@/lib/format'
+import { celiacOptionName } from '@/lib/menu'
 
 export type DinerCategory = { id: string; name: string }
 
@@ -154,7 +155,7 @@ export async function loadDiners(
       .or(`ended_at.is.null,ended_at.gte.${date}`),
     supabase
       .from('v_selection_details')
-      .select('selection_id, employee_id, category_id, option_name, meal_shift')
+      .select('selection_id, employee_id, category_id, option_name, option_is_celiac, meal_shift')
       .eq('service_date', date)
       .eq('company_id', companyId)
       .eq('status', 'SUBMITTED'),
@@ -195,7 +196,8 @@ export async function loadDiners(
     }
     if (!row.category_id || !row.option_name || !offered.has(row.category_id)) continue
     const choices = choicesByEmployee.get(row.employee_id) ?? {}
-    choices[row.category_id] = choices[row.category_id] ? `${choices[row.category_id]}, ${row.option_name}` : row.option_name
+    const labeled = celiacOptionName(row.option_name, Boolean(row.option_is_celiac))
+    choices[row.category_id] = choices[row.category_id] ? `${choices[row.category_id]}, ${labeled}` : labeled
     choicesByEmployee.set(row.employee_id, choices)
   }
 

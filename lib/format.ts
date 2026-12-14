@@ -274,6 +274,7 @@ const ERRORS: Record<string, string> = {
   OPTION_HAS_SELECTIONS: 'Hay empleados que ya eligieron esta opción para ese día.',
   OPTION_NOT_AVAILABLE: 'La opción no está disponible para ese día.',
   OPTION_DIET_MISMATCH: 'Esa opción no corresponde a tu menú.',
+  EXTRA_CELIAC_NOT_ALLOWED: 'Las opciones para celíacos no se cargan como extra. Van en la elección de esa persona.',
   OPTION_INACTIVE: 'La opción o la categoría está inactiva.',
   OPTION_CATEGORY_MISMATCH: 'La opción no pertenece a esa categoría.',
   CATEGORY_NOT_ENABLED: 'La categoría no está habilitada para la empresa.',
