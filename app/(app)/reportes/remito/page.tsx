@@ -4,6 +4,7 @@ import { DinerPrintButton } from '@/components/diner-print-button'
 import { RemitoSheet } from '@/components/remito-sheet'
 import { assertAccessView, resolveScopedCompanyId } from '@/lib/access'
 import { describeError } from '@/lib/format'
+import { celiacOptionName } from '@/lib/menu'
 import { formatRemitoNumber } from '@/lib/remito'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
@@ -109,7 +110,7 @@ export default async function RemitoPage({
     // Obtener las selecciones de esos miembros
     const { data: selections } = await supabase
       .from('v_selection_details')
-      .select('category_name, option_name')
+      .select('category_name, option_name, option_is_celiac')
       .eq('service_date', fecha)
       .eq('company_id', company.id)
       .in('employee_id', memberIds)
@@ -118,8 +119,12 @@ export default async function RemitoPage({
     // Contar las opciones por categoría y opción
     const counts = new Map<string, number>()
     for (const sel of selections ?? []) {
-      const key = `${sel.category_name}|${sel.option_name}`
-      counts.set(key, (counts.get(key) ?? 0) + 1)
+      const labeled = celiacOptionName(sel.option_name ?? '', Boolean(sel.option_is_celiac))
+      const raw = sel.option_name ?? ''
+      for (const name of new Set([labeled, raw])) {
+        const key = `${sel.category_name}|${name}`
+        counts.set(key, (counts.get(key) ?? 0) + 1)
+      }
     }
     
     // Filtrar las líneas para incluir solo las que coinciden con este sector

@@ -83,7 +83,7 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
 
   const enabledIds = new Set((enabled ?? []).map((row) => row.category_id))
   const menu = buildMenuGroups(availability ?? [], enabledIds)
-  const extrasMenu = menu
+  const extrasMenu = filterMenuByCeliac(menu, false)
   const regularMenu = filterMenuByCeliac(menu, false)
   const celiacMenu = filterMenuByCeliac(menu, true)
   const chosenByEmployee = new Map<string, string[]>()
@@ -223,7 +223,7 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
               </div>
             )}
           </section>
-          {extrasMenu.length > 0 && (
+          {(extrasMenu.length > 0 || [...extraByOption.values()].some((quantity) => quantity > 0)) && (
             <section className="panel">
               <div className="panel-heading">
                 <div>
@@ -231,7 +231,7 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
                   <p className="muted">Cantidades además de lo que eligió cada persona. Las bandejas extra se facturan aparte.</p>
                 </div>
               </div>
-              {open ? (
+              {open && extrasMenu.length > 0 ? (
                 <ExtrasForm
                   date={date}
                   dayId={dayId}
@@ -247,9 +247,9 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
                 />
               ) : (
                 <div className="report-bars">
-                  {extrasMenu.flatMap((group) => group.options).filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).length === 0
+                  {menu.flatMap((group) => group.options).filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).length === 0
                     ? <p className="muted">No hay extras cargados.</p>
-                    : extrasMenu.flatMap((group) => group.options.filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).map((option) => (
+                    : menu.flatMap((group) => group.options.filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).map((option) => (
                       <div className="report-row" key={option.id}>
                         <span>{group.name} · {celiacOptionName(option.name, option.isCeliac)}</span>
                         <strong>{extraByOption.get(option.id)}</strong>
