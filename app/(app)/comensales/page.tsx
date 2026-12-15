@@ -209,7 +209,7 @@ export default async function ComensalesPage({
             <p className="muted">{report.diners.length === 1 ? '1 persona' : `${report.diners.length} personas`}</p>
           </div>
         </div>
-        {report.diners.length === 0 ? (
+        {report.diners.length === 0 && extraTotal === 0 ? (
           <EmptyState
             title={personas === 'pidieron' ? 'Nadie pidió para esta empresa en esa fecha.' : 'No hay personas activas'}
             description={personas === 'pidieron'
@@ -229,6 +229,7 @@ export default async function ComensalesPage({
             companyName={companyName}
             date={date}
             showPrintButton={true}
+            extras={extras}
           />
         )}
       </section>

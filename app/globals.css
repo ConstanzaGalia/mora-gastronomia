@@ -390,6 +390,10 @@ fieldset legend { font-size:11px; font-weight:700; color:#66736b; padding:0 6px;
 .diner-sheet td:first-child { font-weight:600; white-space:nowrap; }
 .diner-sector { page-break-inside:avoid; }
 .diner-sector-row th { background:#f4f7f4; color:#2c3831; font:700 12px Arial, Helvetica, sans-serif; letter-spacing:.4px; text-transform:uppercase; padding:10px; border-bottom:1px solid var(--line); }
+.diner-extras { page-break-inside:avoid; }
+.diner-extras .diner-sector-row th,
+.diner-extras td { background:var(--gold-soft); color:#5c4b2e; }
+.diner-extras td { font-weight:700; }
 .remito-print { display:flex; flex-direction:column; gap:24px; }
 .remito-pair { display:grid; grid-template-columns:1fr; gap:24px; }
 @media (min-width:1100px) {
@@ -667,7 +671,7 @@ a.text-button { text-decoration:none; }
   .diner-sheet, .remito-sheet { border:0; border-radius:0; padding:0; }
   .diner-sheet thead, .remito-table thead { display:table-header-group; }
   .diner-sector { page-break-inside:avoid; }
-  .diner-sector-row th, .remito-x { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .diner-sector-row th, .diner-extras td, .remito-x { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   html:has(.remito-print),
   html:has(.remito-print) body,
   html:has(.remito-print) body:has(.app-shell),

@@ -22,6 +22,7 @@ export async function loadExtras(supabase: SupabaseClient<Database>, spaceId: st
     const name = option.get(row.option_id)
     if (!found || !name) return []
     return [{
+      category_id: row.category_id,
       category_name: found.name,
       option_name: name,
       quantity: row.quantity,
@@ -40,6 +41,7 @@ export type KitchenRow = {
 }
 
 export type ExtraPiece = {
+  category_id: string
   category_name: string
   option_name: string
   quantity: number

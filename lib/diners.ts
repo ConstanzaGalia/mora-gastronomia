@@ -38,6 +38,30 @@ export type DinerReport = {
   mealShiftsEnabled: boolean
 }
 
+export type DinerExtra = {
+  category_id: string
+  option_name: string
+  quantity: number
+  category_sort_order: number
+}
+
+export function dinerExtraChoices(extras: DinerExtra[], categoryIds: readonly string[]): Record<string, string> {
+  const offered = new Set(categoryIds)
+  const choices: Record<string, string> = {}
+  const sorted = extras
+    .filter((row) => row.quantity > 0 && offered.has(row.category_id))
+    .sort((a, b) => a.category_sort_order - b.category_sort_order || a.option_name.localeCompare(b.option_name, 'es'))
+  for (const extra of sorted) {
+    const label = `${extra.quantity}× ${extra.option_name}`
+    choices[extra.category_id] = choices[extra.category_id] ? `${choices[extra.category_id]}, ${label}` : label
+  }
+  return choices
+}
+
+export function hasDinerExtras(extras: DinerExtra[] | undefined): extras is DinerExtra[] {
+  return Boolean(extras?.some((row) => row.quantity > 0))
+}
+
 type Client = SupabaseClient<Database>
 
 export function dinerLabel(diner: { apellido: string; nombre: string }) {

@@ -3,7 +3,15 @@
 import { useMemo, useState } from 'react'
 import { CancelMenuButton } from '@/components/cancel-menu-button'
 import { PrintLabelButton } from '@/components/print-label-button'
-import { dinerLabel, type Diner, type DinerCategory, type DinerGroup } from '@/lib/diners'
+import {
+  dinerExtraChoices,
+  dinerLabel,
+  hasDinerExtras,
+  type Diner,
+  type DinerCategory,
+  type DinerExtra,
+  type DinerGroup,
+} from '@/lib/diners'
 import { digits, foldSearch, mealShiftLabel } from '@/lib/format'
 
 function matchesDiner(diner: Diner, query: string, sectorName: string) {
@@ -35,6 +43,7 @@ export function DinerTable({
   companyName,
   date,
   showPrintButton = false,
+  extras,
 }: {
   categories: DinerCategory[]
   diners: Diner[]
@@ -47,6 +56,7 @@ export function DinerTable({
   companyName?: string
   date?: string
   showPrintButton?: boolean
+  extras?: DinerExtra[]
 }) {
   const [query, setQuery] = useState('')
   const sectorName = useMemo(() => {
@@ -73,6 +83,12 @@ export function DinerTable({
   const columns = categories.length + 1 + (showMealShift ? 1 : 0) + (cancelBack ? 1 : 0) + (showPrintButton ? 1 : 0)
   const listed = searchable ? visibleDiners : diners
   const listedGroups = grouped ? (searchable && groups ? visibleGroups : groups) : null
+  const showExtras = hasDinerExtras(extras)
+  const extraChoices = useMemo(
+    () => dinerExtraChoices(extras ?? [], categories.map((category) => category.id)),
+    [extras, categories],
+  )
+  const showTable = listed.length > 0 || showExtras
 
   return (
     <div className="diner-table">
@@ -91,7 +107,7 @@ export function DinerTable({
       {searchable && searching && (
         <p className="muted">{listed.length === 1 ? '1 coincidencia.' : `${listed.length} coincidencias.`}</p>
       )}
-      {listed.length === 0 ? (
+      {!showTable ? (
         searchable ? <p className="muted">{searching ? 'No hay coincidencias para esa búsqueda.' : 'Todavía no hay personas.'}</p> : null
       ) : (
         <div className="table-wrap">
@@ -105,7 +121,7 @@ export function DinerTable({
                 {showPrintButton ? <th>ETIQUETA</th> : null}
               </tr>
             </thead>
-            {listedGroups && listedGroups.length > 0 ? listedGroups.map((group) => (
+            {listed.length === 0 ? null : listedGroups && listedGroups.length > 0 ? listedGroups.map((group) => (
               <tbody className="diner-sector" key={group.id}>
                 <tr className="diner-sector-row">
                   <th colSpan={columns}>{group.name}</th>
@@ -146,6 +162,20 @@ export function DinerTable({
                 })}
               </tbody>
             )}
+            {showExtras ? (
+              <tbody className="diner-extras">
+                <tr className="diner-sector-row">
+                  <th colSpan={columns}>Pedido extra</th>
+                </tr>
+                <tr>
+                  <td>Pedido extra</td>
+                  {showMealShift ? <td>—</td> : null}
+                  {categories.map((category) => <td key={category.id}>{extraChoices[category.id] ?? '—'}</td>)}
+                  {cancelBack ? <td /> : null}
+                  {showPrintButton ? <td /> : null}
+                </tr>
+              </tbody>
+            ) : null}
           </table>
         </div>
       )}
