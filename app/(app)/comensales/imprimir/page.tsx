@@ -3,9 +3,10 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { DinerPrintButton } from '@/components/diner-print-button'
 import { DinerTable } from '@/components/diner-table'
-import { dinerPeopleFilter, loadDiners } from '@/lib/diners'
+import { dinerPeopleFilter, hasDinerExtras, loadDiners } from '@/lib/diners'
 import { assertAccessView, resolveScopedCompanyId } from '@/lib/access'
 import { formatLongDate } from '@/lib/format'
+import { loadExtras } from '@/lib/kitchen'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 
@@ -47,6 +48,7 @@ export default async function ComensalesPrintPage({
   const sectorFilter = sector && sector !== 'todos' ? sector : null
   
   const report = await loadDiners(supabase, company.id, fecha, personas, mealShiftFilter, sectorFilter)
+  const extras = await loadExtras(supabase, session.spaceId, fecha, company.id)
   const backQuery = new URLSearchParams({ fecha, personas })
   if (!isCompanyAdmin) backQuery.set('empresa', company.id)
   if (turno) backQuery.set('turno', turno)
@@ -100,8 +102,9 @@ export default async function ComensalesPrintPage({
           diners={report.diners}
           groups={report.groups}
           showMealShift={report.mealShiftsEnabled}
+          extras={extras}
         />
-        {report.diners.length === 0 && (
+        {report.diners.length === 0 && !hasDinerExtras(extras) && (
           <p className="muted">
             {personas === 'pidieron'
               ? 'Nadie pidió para esta empresa en esa fecha.'
