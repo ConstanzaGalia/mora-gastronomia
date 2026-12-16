@@ -1,8 +1,6 @@
 -- El remito deja de ser un snapshot eterno: cada apertura recalcula las líneas
 -- con las elecciones SUBMITTED y los extras actuales. El folio se conserva.
--- Una sola función con $$: el SQL Editor del dashboard interpreta $nombre$ como parámetro.
-
-drop function if exists private.replace_remito_items(uuid, uuid, date, boolean);
+-- El SQL Editor parte SELECT INTO si el FROM va en otra línea; las lecturas van en una sola.
 
 create or replace function public.get_or_create_remito(p_company_id uuid, p_service_date date)
 returns uuid
@@ -21,9 +19,8 @@ begin
     raise exception using errcode = '42501', message = 'NOT_AUTHENTICATED';
   end if;
 
-  select c.business_space_id, c.meal_shifts_enabled into v_space, v_shifts
-  from public.companies c
-  where c.id = p_company_id and c.active;
+  v_space := (select c.business_space_id from public.companies c where c.id = p_company_id and c.active);
+  v_shifts := (select c.meal_shifts_enabled from public.companies c where c.id = p_company_id and c.active);
   if v_space is null then
     raise exception using errcode = 'P0001', message = 'COMPANY_NOT_AVAILABLE';
   end if;
@@ -38,17 +35,10 @@ begin
 
   for v_try in 1..2 loop
     begin
-      select r.id into v_remito
-      from public.remitos r
-      where r.company_id = p_company_id
-        and r.service_date = p_service_date
-      for update;
+      v_remito := (select r.id from public.remitos r where r.company_id = p_company_id and r.service_date = p_service_date for update);
 
       if v_remito is null then
-        select coalesce(max(r.folio), 0) + 1 into v_folio
-        from public.remitos r
-        where r.business_space_id = v_space
-          and r.point_of_sale = '0001';
+        v_folio := (select coalesce(max(r.folio), 0) + 1 from public.remitos r where r.business_space_id = v_space and r.point_of_sale = '0001');
 
         insert into public.remitos (
           business_space_id, company_id, service_date, point_of_sale, folio, created_by
@@ -58,8 +48,7 @@ begin
         returning id into v_remito;
       end if;
 
-      delete from public.remito_items
-      where remito_id = v_remito;
+      delete from public.remito_items where remito_id = v_remito;
 
       if coalesce(v_shifts, false) then
         insert into public.remito_items (remito_id, category_name, option_name, quantity, sort_order, meal_shift)
@@ -190,3 +179,5 @@ comment on table public.remito_items is
 
 revoke execute on function public.get_or_create_remito(uuid, date) from public, anon;
 grant execute on function public.get_or_create_remito(uuid, date) to authenticated, service_role;
+
+drop function if exists private.replace_remito_items(uuid, uuid, date, boolean);
