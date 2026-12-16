@@ -1,6 +1,6 @@
 -- El remito deja de ser un snapshot eterno: cada apertura recalcula las líneas
 -- con las elecciones SUBMITTED y los extras actuales. El folio se conserva.
--- Delimitadores $get_or_create_remito$ (no $$) para poder pegarlo en el SQL Editor.
+-- Una sola función con $$: el SQL Editor del dashboard interpreta $nombre$ como parámetro.
 
 drop function if exists private.replace_remito_items(uuid, uuid, date, boolean);
 
@@ -9,7 +9,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
-as $get_or_create_remito$
+as $$
 declare
   v_space   uuid;
   v_remito  uuid;
@@ -177,7 +177,7 @@ begin
 
   raise exception using errcode = 'P0001', message = 'REMITO_CREATE_FAILED';
 end;
-$get_or_create_remito$;
+$$;
 
 comment on function public.get_or_create_remito(uuid, date) is
   'Busca o crea un remito y recalcula las líneas con las elecciones actuales. Conserva el folio. Si la empresa tiene turnos, agrupa por turno. El nombre de opción incluye · Celíaco.';
