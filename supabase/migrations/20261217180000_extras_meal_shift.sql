@@ -10,6 +10,9 @@ alter table public.company_day_extras
   drop constraint if exists company_day_extras_day_company_option_key;
 
 alter table public.company_day_extras
+  drop constraint if exists company_day_extras_day_company_option_shift_key;
+
+alter table public.company_day_extras
   add constraint company_day_extras_day_company_option_shift_key
   unique nulls not distinct (calendar_day_id, company_id, option_id, meal_shift);
 
