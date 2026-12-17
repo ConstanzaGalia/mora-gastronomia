@@ -73,11 +73,18 @@ export async function saveCompanyExtras(formData: FormData) {
   const back = extrasBack(fecha, companyId)
   const options = formData.getAll('option').map(String)
   const quantities = formData.getAll('quantity').map(String)
+  const shifts = formData.getAll('meal_shift').map((value) => parseMealShift(value))
   const items = options.flatMap((option, index) => {
     const [categoryId, optionId] = option.split('|')
     const quantity = Number(String(quantities[index] ?? '').replace(',', '.'))
     if (!categoryId || !optionId || !Number.isInteger(quantity) || quantity < 0) return []
-    return [{ category_id: categoryId, option_id: optionId, quantity }]
+    const mealShift = shifts[index] ?? null
+    return [{
+      category_id: categoryId,
+      option_id: optionId,
+      quantity,
+      ...(mealShift ? { meal_shift: mealShift } : {}),
+    }]
   })
 
   const supabase = await createClient()

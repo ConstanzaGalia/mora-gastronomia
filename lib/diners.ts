@@ -43,6 +43,7 @@ export type DinerExtra = {
   option_name: string
   quantity: number
   category_sort_order: number
+  meal_shift?: MealShift | null
 }
 
 export function dinerExtraChoices(extras: DinerExtra[], categoryIds: readonly string[]): Record<string, string> {
@@ -50,7 +51,11 @@ export function dinerExtraChoices(extras: DinerExtra[], categoryIds: readonly st
   const choices: Record<string, string> = {}
   const sorted = extras
     .filter((row) => row.quantity > 0 && offered.has(row.category_id))
-    .sort((a, b) => a.category_sort_order - b.category_sort_order || a.option_name.localeCompare(b.option_name, 'es'))
+    .sort((a, b) =>
+      a.category_sort_order - b.category_sort_order
+      || mealShiftRank(a.meal_shift ?? null) - mealShiftRank(b.meal_shift ?? null)
+      || a.option_name.localeCompare(b.option_name, 'es'),
+    )
   for (const extra of sorted) {
     const label = `${extra.quantity}× ${extra.option_name}`
     choices[extra.category_id] = choices[extra.category_id] ? `${choices[extra.category_id]}, ${label}` : label

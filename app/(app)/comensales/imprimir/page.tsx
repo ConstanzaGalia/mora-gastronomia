@@ -6,7 +6,7 @@ import { DinerTable } from '@/components/diner-table'
 import { dinerPeopleFilter, hasDinerExtras, loadDiners } from '@/lib/diners'
 import { assertAccessView, resolveScopedCompanyId } from '@/lib/access'
 import { formatLongDate } from '@/lib/format'
-import { loadExtras } from '@/lib/kitchen'
+import { extrasVisibleForShift, loadExtras } from '@/lib/kitchen'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 
@@ -48,7 +48,7 @@ export default async function ComensalesPrintPage({
   const sectorFilter = sector && sector !== 'todos' ? sector : null
   
   const report = await loadDiners(supabase, company.id, fecha, personas, mealShiftFilter, sectorFilter)
-  const extras = await loadExtras(supabase, session.spaceId, fecha, company.id)
+  const extras = extrasVisibleForShift(await loadExtras(supabase, session.spaceId, fecha, company.id), mealShiftFilter)
   const backQuery = new URLSearchParams({ fecha, personas })
   if (!isCompanyAdmin) backQuery.set('empresa', company.id)
   if (turno) backQuery.set('turno', turno)

@@ -4,7 +4,8 @@ import { ExtrasForm } from '@/components/extras-form'
 import { FilterForm } from '@/components/filter-form'
 import { PageHeader } from '@/components/page-header'
 import { assertAccessView, canPickCompany, resolveScopedCompanyId } from '@/lib/access'
-import { businessToday, formatDay } from '@/lib/format'
+import { dashboardFocusDate, formatDay, mealShiftLabel } from '@/lib/format'
+import { extraQtyForOption } from '@/lib/kitchen'
 import { buildMenuGroups, celiacOptionName, filterMenuByCeliac } from '@/lib/menu'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
@@ -22,7 +23,7 @@ export default async function PedidosEmpresaPage({
   const isScoped = session.primary.role === 'SCOPED'
   const showCompanyFilter = canPickCompany(session)
   const canEdit = !isScoped
-  const date = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : businessToday()
+  const date = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : dashboardFocusDate()
   const supabase = await createClient()
   const { data: companies } = await supabase
     .from('companies')
@@ -58,27 +59,45 @@ export default async function PedidosEmpresaPage({
   const week = Array.isArray(day?.calendar_weeks) ? day.calendar_weeks[0] : day?.calendar_weeks
   const dayId = day?.is_service_day && week?.status === 'PUBLISHED' ? day.id : null
 
-  const [{ data: availability }, { data: enabled }, { data: extras }, { data: closed }] = await Promise.all([
+  const [{ data: availability }, { data: enabled }, { data: extras }, { data: closed }, { data: companyMeta }] = await Promise.all([
     dayId
       ? supabase.from('daily_availability').select('category_id, option_id, sort_order, gastronomic_categories(name, sort_order), gastronomic_options(name, active, is_celiac)').eq('calendar_day_id', dayId)
       : Promise.resolve({ data: [] }),
     supabase.from('company_gastronomic_categories').select('category_id').eq('company_id', companyId).eq('active', true),
     dayId
-      ? supabase.from('company_day_extras').select('option_id, quantity').eq('calendar_day_id', dayId).eq('company_id', companyId)
+      ? supabase.from('company_day_extras').select('option_id, quantity, meal_shift').eq('calendar_day_id', dayId).eq('company_id', companyId)
       : Promise.resolve({ data: [] }),
     supabase.rpc('menu_day_is_closed', { p_service_date: date, p_company_id: companyId }),
+    supabase.from('companies').select('meal_shifts_enabled').eq('id', companyId).maybeSingle(),
   ])
   const menuClosed = Boolean(closed)
+  const mealShiftsEnabled = Boolean(companyMeta?.meal_shifts_enabled)
 
   const enabledIds = new Set((enabled ?? []).map((row) => row.category_id))
   const menu = buildMenuGroups(availability ?? [], enabledIds)
   const extrasMenu = filterMenuByCeliac(menu, false)
-  const extraByOption = new Map((extras ?? []).map((row) => [row.option_id, row.quantity]))
-  const loaded = menu.flatMap((group) => group.options.filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).map((option) => ({
-    category: group.name,
-    name: celiacOptionName(option.name, option.isCeliac),
-    quantity: Number(extraByOption.get(option.id) ?? 0),
-  })))
+  const extraRows = extras ?? []
+  const loaded = extrasMenu.flatMap((group) => {
+    if (mealShiftsEnabled) {
+      return (['MORNING', 'AFTERNOON'] as const).flatMap((shift) =>
+        group.options.flatMap((option) => {
+          const quantity = extraQtyForOption(extraRows, option.id, shift)
+          if (quantity <= 0) return []
+          return [{
+            category: group.name,
+            name: celiacOptionName(option.name, option.isCeliac),
+            quantity,
+            shift,
+          }]
+        }),
+      )
+    }
+    return group.options.flatMap((option) => {
+      const quantity = extraQtyForOption(extraRows, option.id)
+      if (quantity <= 0) return []
+      return [{ category: group.name, name: celiacOptionName(option.name, option.isCeliac), quantity, shift: null as string | null }]
+    })
+  })
   const total = loaded.reduce((sum, row) => sum + row.quantity, 0)
 
   return (
@@ -116,13 +135,18 @@ export default async function PedidosEmpresaPage({
               <div className="panel-heading">
                 <div>
                   <h2>Pedido grupal</h2>
-                  <p className="muted">Cantidades por plato del menú de {formatDay(date)}. Si la empresa también tiene elecciones individuales, esto se suma aparte.</p>
+                  <p className="muted">
+                    {mealShiftsEnabled
+                      ? `Cantidades por plato y turno del menú de ${formatDay(date)}. Si la empresa también tiene elecciones individuales, esto se suma aparte.`
+                      : `Cantidades por plato del menú de ${formatDay(date)}. Si la empresa también tiene elecciones individuales, esto se suma aparte.`}
+                  </p>
                 </div>
               </div>
               <ExtrasForm
                 date={date}
                 dayId={dayId}
                 companyId={companyId}
+                mealShiftsEnabled={mealShiftsEnabled}
                 submitLabel="Guardar pedido"
                 groups={extrasMenu.map((group) => ({
                   id: group.id,
@@ -130,7 +154,9 @@ export default async function PedidosEmpresaPage({
                     options: group.options.map((option) => ({
                       id: option.id,
                       name: celiacOptionName(option.name, option.isCeliac),
-                      quantity: Number(extraByOption.get(option.id) ?? 0),
+                      quantity: extraQtyForOption(extraRows, option.id),
+                      morning: extraQtyForOption(extraRows, option.id, 'MORNING'),
+                      afternoon: extraQtyForOption(extraRows, option.id, 'AFTERNOON'),
                     })),
                 }))}
               />
@@ -148,8 +174,8 @@ export default async function PedidosEmpresaPage({
             ) : (
               <div className="report-bars">
                 {loaded.map((row) => (
-                  <div className="report-row" key={`${row.category}-${row.name}`}>
-                    <span>{row.category} · {row.name}</span>
+                  <div className="report-row" key={`${row.category}-${row.name}-${row.shift ?? 'none'}`}>
+                    <span>{row.category} · {row.name}{mealShiftsEnabled && row.shift ? ` · ${mealShiftLabel(row.shift)}` : ''}</span>
                     <strong>{row.quantity}</strong>
                   </div>
                 ))}
