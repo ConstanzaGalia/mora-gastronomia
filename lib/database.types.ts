@@ -329,6 +329,7 @@ export type Database = {
           company_id: string
           created_at: string
           id: string
+          meal_shift: Database["public"]["Enums"]["meal_shift"] | null
           option_id: string
           quantity: number
           updated_at: string
@@ -340,6 +341,7 @@ export type Database = {
           company_id: string
           created_at?: string
           id?: string
+          meal_shift?: Database["public"]["Enums"]["meal_shift"] | null
           option_id: string
           quantity: number
           updated_at?: string
@@ -351,6 +353,7 @@ export type Database = {
           company_id?: string
           created_at?: string
           id?: string
+          meal_shift?: Database["public"]["Enums"]["meal_shift"] | null
           option_id?: string
           quantity?: number
           updated_at?: string
@@ -1464,6 +1467,7 @@ export type Database = {
           category_name: string
           created_at: string
           id: string
+          meal_shift: Database["public"]["Enums"]["meal_shift"] | null
           option_name: string
           quantity: number
           remito_id: string
@@ -1473,6 +1477,7 @@ export type Database = {
           category_name: string
           created_at?: string
           id?: string
+          meal_shift?: Database["public"]["Enums"]["meal_shift"] | null
           option_name: string
           quantity: number
           remito_id: string
@@ -1482,6 +1487,7 @@ export type Database = {
           category_name?: string
           created_at?: string
           id?: string
+          meal_shift?: Database["public"]["Enums"]["meal_shift"] | null
           option_name?: string
           quantity?: number
           remito_id?: string

@@ -12,7 +12,7 @@ import {
   type DinerExtra,
   type DinerGroup,
 } from '@/lib/diners'
-import { digits, foldSearch, mealShiftLabel } from '@/lib/format'
+import { digits, foldSearch, mealShiftLabel, type MealShift } from '@/lib/format'
 
 function matchesDiner(diner: Diner, query: string, sectorName: string) {
   const term = foldSearch(query)
@@ -84,10 +84,7 @@ export function DinerTable({
   const listed = searchable ? visibleDiners : diners
   const listedGroups = grouped ? (searchable && groups ? visibleGroups : groups) : null
   const showExtras = hasDinerExtras(extras)
-  const extraChoices = useMemo(
-    () => dinerExtraChoices(extras ?? [], categories.map((category) => category.id)),
-    [extras, categories],
-  )
+  const extraRows = extraShiftRows(extras ?? [], categories, showMealShift)
   const showTable = listed.length > 0 || showExtras
 
   return (
@@ -162,20 +159,20 @@ export function DinerTable({
                 })}
               </tbody>
             )}
-            {showExtras ? (
-              <tbody className="diner-extras">
+            {showExtras ? extraRows.map((group) => (
+              <tbody className="diner-extras" key={group.shift ?? 'none'}>
                 <tr className="diner-sector-row">
-                  <th colSpan={columns}>Pedido extra</th>
+                  <th colSpan={columns}>{group.title}</th>
                 </tr>
                 <tr>
                   <td>Pedido extra</td>
-                  {showMealShift ? <td>—</td> : null}
-                  {categories.map((category) => <td key={category.id}>{extraChoices[category.id] ?? '—'}</td>)}
+                  {showMealShift ? <td>{group.shiftLabel}</td> : null}
+                  {categories.map((category) => <td key={category.id}>{group.choices[category.id] ?? '—'}</td>)}
                   {cancelBack ? <td /> : null}
                   {showPrintButton ? <td /> : null}
                 </tr>
               </tbody>
-            ) : null}
+            )) : null}
           </table>
         </div>
       )}
@@ -243,4 +240,27 @@ function DinerRow({
       ) : null}
     </tr>
   )
+}
+
+function extraShiftRows(extras: DinerExtra[], categories: DinerCategory[], showMealShift: boolean) {
+  const ids = categories.map((category) => category.id)
+  if (!showMealShift) {
+    return [{
+      shift: null as MealShift | null,
+      title: 'Pedido extra',
+      shiftLabel: '—',
+      choices: dinerExtraChoices(extras, ids),
+    }]
+  }
+  const order: (MealShift | null)[] = ['MORNING', 'AFTERNOON', null]
+  return order.flatMap((shift) => {
+    const rows = extras.filter((row) => (row.meal_shift ?? null) === shift && row.quantity > 0)
+    if (!rows.length) return []
+    return [{
+      shift,
+      title: shift ? `Pedido extra · ${mealShiftLabel(shift)}` : 'Pedido extra',
+      shiftLabel: mealShiftLabel(shift),
+      choices: dinerExtraChoices(rows, ids),
+    }]
+  })
 }

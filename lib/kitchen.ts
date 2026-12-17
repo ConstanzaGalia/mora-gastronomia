@@ -1,11 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
+import type { MealShift } from '@/lib/format'
 import { celiacOptionName } from '@/lib/menu'
 
 export async function loadExtras(supabase: SupabaseClient<Database>, spaceId: string, date: string, companyId?: string | null) {
   const { data: day } = await supabase.from('calendar_days').select('id').eq('business_space_id', spaceId).eq('service_date', date).maybeSingle()
   if (!day) return []
-  let query = supabase.from('company_day_extras').select('quantity, company_id, category_id, option_id').eq('calendar_day_id', day.id)
+  let query = supabase.from('company_day_extras').select('quantity, company_id, category_id, option_id, meal_shift').eq('calendar_day_id', day.id)
   if (companyId) query = query.eq('company_id', companyId)
   const { data: rows } = await query
   if (!rows?.length) return []
@@ -28,8 +29,37 @@ export async function loadExtras(supabase: SupabaseClient<Database>, spaceId: st
       quantity: row.quantity,
       category_sort_order: found.sort_order,
       company_name: company.get(row.company_id) ?? '',
+      meal_shift: row.meal_shift === 'MORNING' || row.meal_shift === 'AFTERNOON' ? row.meal_shift : null,
     }]
   })
+}
+
+export function extrasForShift(extras: ExtraPiece[], shift: MealShift) {
+  return extras.filter((row) => row.meal_shift === shift)
+}
+
+export function extrasWithoutShift(extras: ExtraPiece[]) {
+  return extras.filter((row) => !row.meal_shift)
+}
+
+export function extrasVisibleForShift(extras: ExtraPiece[], shift: MealShift | null) {
+  if (!shift) return extras
+  return extras.filter((row) => row.meal_shift === shift || !row.meal_shift)
+}
+
+export function extraQtyForOption(
+  extras: { option_id: string; quantity: number; meal_shift?: MealShift | string | null }[],
+  optionId: string,
+  shift?: MealShift,
+) {
+  return extras.reduce((sum, row) => {
+    if (row.option_id !== optionId) return sum
+    const rowShift = row.meal_shift === 'MORNING' || row.meal_shift === 'AFTERNOON' ? row.meal_shift : null
+    if (!shift) return sum + Number(row.quantity)
+    if (rowShift === shift) return sum + Number(row.quantity)
+    if (shift === 'MORNING' && !rowShift) return sum + Number(row.quantity)
+    return sum
+  }, 0)
 }
 
 export type KitchenRow = {
@@ -47,6 +77,7 @@ export type ExtraPiece = {
   quantity: number
   category_sort_order: number
   company_name?: string | null
+  meal_shift?: MealShift | null
 }
 
 export type MergedKitchenRow = KitchenRow & { extras: number; market: number }
@@ -62,6 +93,11 @@ export function mergeKitchen(rows: KitchenRow[], extras: ExtraPiece[], withCompa
   const map = new Map<string, MergedKitchenRow>()
   for (const row of rows) {
     const key = withCompany ? `${row.company_name}|${row.category_name}|${row.option_name}` : `${row.category_name}|${row.option_name}`
+    const current = map.get(key)
+    if (current) {
+      current.total = Number(current.total ?? 0) + Number(row.total ?? 0)
+      continue
+    }
     map.set(key, { ...row, total: Number(row.total ?? 0), extras: 0, market: 0 })
   }
   for (const extra of extras) {

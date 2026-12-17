@@ -4,7 +4,8 @@ import { ExtrasForm } from '@/components/extras-form'
 import { FilterForm } from '@/components/filter-form'
 import { PageHeader } from '@/components/page-header'
 import { saveEmployeeChoice } from '@/lib/actions/choices'
-import { businessToday, companyAdminCanCancelMenu, formatDay, mealShiftLabel, type MealShift } from '@/lib/format'
+import { companyAdminCanCancelMenu, dashboardFocusDate, formatDay, mealShiftLabel, type MealShift } from '@/lib/format'
+import { extraQtyForOption } from '@/lib/kitchen'
 import { buildMenuGroups, celiacOptionName, filterMenuByCeliac } from '@/lib/menu'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
@@ -14,7 +15,7 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
   const session = await requireSession()
   assertRole(session, ['COMPANY_ADMIN', 'ORG_ADMIN', 'SPACE_ADMIN'])
   if (session.primary.role !== 'COMPANY_ADMIN') assertViandasSpace(session)
-  const date = fecha || businessToday()
+  const date = fecha || dashboardFocusDate()
   const supabase = await createClient()
 
   if (session.primary.role !== 'COMPANY_ADMIN' || !session.companyId) {
@@ -72,7 +73,7 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
       : Promise.resolve({ data: [] }),
     supabase.from('company_gastronomic_categories').select('category_id').eq('company_id', companyId).eq('active', true),
     dayId
-      ? supabase.from('company_day_extras').select('option_id, quantity').eq('calendar_day_id', dayId).eq('company_id', companyId)
+      ? supabase.from('company_day_extras').select('option_id, quantity, meal_shift').eq('calendar_day_id', dayId).eq('company_id', companyId)
       : Promise.resolve({ data: [] }),
     dayId
       ? supabase.rpc('selection_window_open', { p_calendar_day_id: dayId, p_company_id: companyId })
@@ -104,7 +105,8 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
     }
     chosenByEmployee.set(row.employee_id, items)
   }
-  const extraByOption = new Map((extras ?? []).map((row) => [row.option_id, row.quantity]))
+  const extraRows = extras ?? []
+  const extraTotal = extraRows.reduce((sum, row) => sum + Number(row.quantity), 0)
   const open = Boolean(windowOpen)
   const canCancel = companyAdminCanCancelMenu(date)
   const back = `/elecciones?fecha=${date}`
@@ -223,38 +225,53 @@ export default async function EleccionesPage({ searchParams }: { searchParams: P
               </div>
             )}
           </section>
-          {(extrasMenu.length > 0 || [...extraByOption.values()].some((quantity) => quantity > 0)) && (
+          {(extrasMenu.length > 0 || extraTotal > 0) && (
             <section className="panel">
               <div className="panel-heading">
                 <div>
                   <h2>Extras</h2>
-                  <p className="muted">Cantidades además de lo que eligió cada persona. Las bandejas extra se facturan aparte.</p>
+                  <p className="muted">
+                    {mealShiftsEnabled
+                      ? 'Cantidades extra por turno, además de lo que eligió cada persona. Las bandejas extra se facturan aparte.'
+                      : 'Cantidades además de lo que eligió cada persona. Las bandejas extra se facturan aparte.'}
+                  </p>
                 </div>
               </div>
               {open && extrasMenu.length > 0 ? (
                 <ExtrasForm
                   date={date}
                   dayId={dayId}
+                  mealShiftsEnabled={mealShiftsEnabled}
                   groups={extrasMenu.map((group) => ({
                     id: group.id,
                     name: group.name,
                     options: group.options.map((option) => ({
                       id: option.id,
                       name: celiacOptionName(option.name, option.isCeliac),
-                      quantity: Number(extraByOption.get(option.id) ?? 0),
+                      quantity: extraQtyForOption(extraRows, option.id),
+                      morning: extraQtyForOption(extraRows, option.id, 'MORNING'),
+                      afternoon: extraQtyForOption(extraRows, option.id, 'AFTERNOON'),
                     })),
                   }))}
                 />
               ) : (
                 <div className="report-bars">
-                  {menu.flatMap((group) => group.options).filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).length === 0
+                  {extraTotal === 0
                     ? <p className="muted">No hay extras cargados.</p>
-                    : menu.flatMap((group) => group.options.filter((option) => Number(extraByOption.get(option.id) ?? 0) > 0).map((option) => (
-                      <div className="report-row" key={option.id}>
-                        <span>{group.name} · {celiacOptionName(option.name, option.isCeliac)}</span>
-                        <strong>{extraByOption.get(option.id)}</strong>
-                      </div>
-                    )))}
+                    : extraRows
+                      .filter((row) => Number(row.quantity) > 0)
+                      .map((row) => {
+                        const option = menu.flatMap((group) => group.options.map((item) => ({ group: group.name, ...item }))).find((item) => item.id === row.option_id)
+                        return (
+                          <div className="report-row" key={`${row.option_id}-${row.meal_shift ?? 'none'}`}>
+                            <span>
+                              {option ? `${option.group} · ${celiacOptionName(option.name, option.isCeliac)}` : 'Extra'}
+                              {mealShiftsEnabled ? ` · ${mealShiftLabel(row.meal_shift)}` : ''}
+                            </span>
+                            <strong>{row.quantity}</strong>
+                          </div>
+                        )
+                      })}
                 </div>
               )}
             </section>

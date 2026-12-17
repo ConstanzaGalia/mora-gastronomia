@@ -347,6 +347,9 @@ fieldset legend { font-size:11px; font-weight:700; color:#66736b; padding:0 6px;
 .extras-group h3 { margin:0 0 4px; font-size:11px; letter-spacing:.6px; text-transform:uppercase; color:#8b958e; }
 .extras-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0 0; font-size:13px; font-weight:600; color:#2c3831; }
 .extras-row + .extras-row { margin-top:8px; padding-top:10px; border-top:1px solid #e7ebe6; }
+.extras-row-shifts { align-items:flex-start; flex-wrap:wrap; }
+.extras-shift-qty { display:flex; flex-wrap:wrap; gap:10px 16px; }
+.extras-shift { display:flex; align-items:center; gap:8px; font-size:11px; font-weight:700; letter-spacing:.3px; text-transform:uppercase; color:#8b958e; }
 .extras-stepper { display:flex; align-items:center; border:1px solid #dfe5df; border-radius:8px; background:#fff; overflow:hidden; flex:none; }
 .extras-stepper button { width:34px; height:34px; border:0; background:#fff; color:#3c4942; font-size:18px; line-height:1; }
 .extras-stepper button:hover { background:#f4f6f3; }

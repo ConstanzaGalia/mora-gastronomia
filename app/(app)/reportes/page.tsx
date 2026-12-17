@@ -6,7 +6,7 @@ import { FilterForm } from '@/components/filter-form'
 import { PageHeader } from '@/components/page-header'
 import { assertAccessView, canPickCompany, resolveScopedCompanyId } from '@/lib/access'
 import { addDays, businessToday, formatDay, mealShiftLabel } from '@/lib/format'
-import { loadExtras, mergeKitchen, mergeMarket, portionNote, type MergedKitchenRow } from '@/lib/kitchen'
+import { extrasForShift, extrasWithoutShift, loadExtras, mergeKitchen, mergeMarket, portionNote, type MergedKitchenRow } from '@/lib/kitchen'
 import { loadMarketProduction } from '@/lib/market'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
@@ -70,10 +70,11 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
     isCompanyAdmin || isScoped || companyId ? Promise.resolve({ viandas: 0, portions: [] }) : loadMarketProduction(supabase, session.spaceId, date),
   ])
   const scoped = Boolean(companyId)
+  const unshiftedExtras = extrasWithoutShift(extras)
   const shiftBlocks = mealShiftsEnabled
     ? (['MORNING', 'AFTERNOON'] as const).map((shift) => {
         const rows = (optionRows ?? []).filter((row) => 'meal_shift' in row && row.meal_shift === shift)
-        const sorted = mergeKitchen(rows, [])
+        const sorted = mergeKitchen(rows, extrasForShift(extras, shift))
         return {
           shift,
           label: mealShiftLabel(shift),
@@ -91,18 +92,20 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
   const viandas = [...(viandaRows ?? [])].sort((a, b) => (a.company_name ?? '').localeCompare(b.company_name ?? '', 'es'))
   const companyViandas = viandas.reduce((sum, row) => sum + (row.total_viandas ?? 0), 0)
   const viandaTotal = companyViandas + (scoped ? 0 : market.viandas)
-  const extraTotal = extras.reduce((sum, row) => sum + row.quantity, 0)
+  const unshiftedExtraTotal = unshiftedExtras.reduce((sum, row) => sum + row.quantity, 0)
   const summary = [
     ...categoryTotals.map((row) => (row.total === 1 ? `1 ${row.one}` : `${row.total} ${row.many}`)),
     viandaTotal === 1 ? '1 vianda' : `${viandaTotal} viandas`,
-    mealShiftsEnabled && extraTotal > 0 ? (extraTotal === 1 ? '1 extra sin turno' : `${extraTotal} extras sin turno`) : '',
+    mealShiftsEnabled && unshiftedExtraTotal > 0
+      ? (unshiftedExtraTotal === 1 ? '1 extra sin turno' : `${unshiftedExtraTotal} extras sin turno`)
+      : '',
     !scoped && market.viandas > 0 ? `${market.viandas} del mercadito` : '',
   ].filter(Boolean)
   const optionCsv = mealShiftsEnabled
     ? [
         ['Turno', 'Categoría', 'Opción', 'Cantidad'],
-        ...shiftBlocks.flatMap((block) => block.rows.map((row) => [block.label, row.category_name ?? '', row.option_name ?? '', String(row.total ?? 0)])),
-        ...extras.map((row) => ['Extras', row.category_name, row.option_name, String(row.quantity)]),
+        ...shiftBlocks.flatMap((block) => block.rows.map((row) => [block.label, row.category_name ?? '', `${row.option_name ?? ''}${portionNote(row.extras)}`, String(row.total ?? 0)])),
+        ...unshiftedExtras.map((row) => ['Extras', row.category_name, row.option_name, String(row.quantity)]),
         ...categoryTotals.map((row) => ['', '', row.csv, String(row.total)]),
       ]
     : scoped
@@ -197,18 +200,18 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
           {shiftBlocks.map((block) => (
             <ShiftReportPanel key={block.shift} title={block.label} groups={block.groups} categoryTotals={block.categoryTotals} emptyHint="Sin elecciones en este turno." />
           ))}
-          {extras.length > 0 && (
+          {unshiftedExtras.length > 0 && (
             <section className="panel">
               <div className="panel-heading">
                 <div>
                   <h2>Extras (sin turno)</h2>
-                  <p className="muted">El pedido grupal no se separa por mañana/tarde.</p>
+                  <p className="muted">Pedido grupal anterior, sin mañana/tarde. Volvé a guardarlo eligiendo el turno para que entre al listado.</p>
                 </div>
               </div>
               <table className="report-table">
                 <thead><tr><th>Categoría</th><th>Opción</th><th className="num">Cantidad</th></tr></thead>
                 <tbody>
-                  {extras
+                  {unshiftedExtras
                     .sort((a, b) => a.category_sort_order - b.category_sort_order || a.option_name.localeCompare(b.option_name, 'es'))
                     .map((row) => (
                       <tr key={`${row.category_name}-${row.option_name}`}>
@@ -308,7 +311,7 @@ function ShiftReportPanel({
             {groups.map((group) => group.rows.map((row, index) => (
               <tr key={`${title}-${group.name}-${row.option_name}`}>
                 {index === 0 && <td className="category-cell" rowSpan={group.rows.length}>{group.name}</td>}
-                <td>{row.option_name}</td>
+                <td>{row.option_name}{portionNote(row.extras)}</td>
                 <td className="num">{row.total}</td>
               </tr>
             )))}

@@ -19,8 +19,8 @@ import {
   type DinerCategory,
   type DinerSortKey,
 } from '@/lib/diners'
-import { businessToday } from '@/lib/format'
-import { loadExtras } from '@/lib/kitchen'
+import { businessToday, mealShiftLabel } from '@/lib/format'
+import { extrasVisibleForShift, loadExtras } from '@/lib/kitchen'
 import { assertRole, assertViandasSpace, requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 
@@ -83,7 +83,7 @@ export default async function ComensalesPage({
   const sectorFilter = sector && sector !== 'todos' ? sector : null
   
   const report = await loadDiners(supabase, companyId, date, personas, mealShiftFilter, sectorFilter)
-  const extras = await loadExtras(supabase, session.spaceId, date, companyId)
+  const extras = extrasVisibleForShift(await loadExtras(supabase, session.spaceId, date, companyId), mealShiftFilter)
   const extraTotal = extras.reduce((sum, row) => sum + row.quantity, 0)
   const hasSectors = Boolean(sectors && sectors.length > 0)
   const sortKey = parseDinerSortKey(ordenar, {
@@ -257,8 +257,8 @@ export default async function ComensalesPage({
             {extras
               .sort((a, b) => a.category_sort_order - b.category_sort_order || a.option_name.localeCompare(b.option_name, 'es'))
               .map((row) => (
-                <div className="report-row" key={`${row.category_name}-${row.option_name}`}>
-                  <span>{row.category_name} · {row.option_name}</span>
+                <div className="report-row" key={`${row.category_name}-${row.option_name}-${row.meal_shift ?? 'none'}`}>
+                  <span>{row.category_name} · {row.option_name}{report.mealShiftsEnabled ? ` · ${mealShiftLabel(row.meal_shift)}` : ''}</span>
                   <strong>{row.quantity}</strong>
                 </div>
               ))}
